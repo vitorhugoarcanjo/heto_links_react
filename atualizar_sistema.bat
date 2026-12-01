@@ -13,6 +13,7 @@ set "ROOT=%~dp0"
 if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
 set "VENV=%ROOT%\backend\venv"
 set "VPY=%VENV%\Scripts\python.exe"
+set "PYEXE="
 
 echo.
 echo ============================================================
@@ -50,11 +51,12 @@ if not defined REQ goto ERROR_REQUIREMENTS
 
 if not exist "%VPY%" (
     echo Ambiente virtual nao encontrado. Criando venv...
-    where python >nul 2>&1
-    if errorlevel 1 goto ERROR_PYTHON
-    python -m venv "%VENV%"
+    call :FIND_PYTHON
+    if not defined PYEXE goto ERROR_PYTHON
+    "%PYEXE%" -m venv "%VENV%"
     if errorlevel 1 goto ERROR_VENV
 )
+if not exist "%VPY%" goto ERROR_VENV
 
 "%VPY%" -m pip install --upgrade pip
 if errorlevel 1 goto ERROR_PIP
@@ -85,13 +87,35 @@ if not defined MASCOTE_PATH (
     echo [AVISO] Pasta desktop-mascote nao encontrada.
     goto AFTER_MASCOTE
 )
+
 echo Pasta do Mascote encontrada: "%MASCOTE_PATH%"
 pushd "%MASCOTE_PATH%"
 if errorlevel 1 goto ERROR_MASCOTE
+
+if exist "node_modules\electron" if not exist "node_modules\electron\path.txt" (
+    echo Limpando instalacao incompleta do Electron...
+    rmdir /s /q "node_modules\electron" >nul 2>&1
+)
+
 call npm install
 set "MRC=%ERRORLEVEL%"
+if not "%MRC%"=="0" (
+    popd
+    goto ERROR_NPM_MASCOTE
+)
+
+if not exist "node_modules\electron\path.txt" (
+    if exist "node_modules\electron\install.js" (
+        echo Finalizando instalacao do executavel do Electron...
+        node "node_modules\electron\install.js"
+    )
+)
+if not exist "node_modules\electron\path.txt" (
+    popd
+    goto ERROR_ELECTRON_PATH
+)
+
 popd
-if not "%MRC%"=="0" goto ERROR_NPM_MASCOTE
 echo [OK] Dependencias do Mascote atualizadas.
 :AFTER_MASCOTE
 
@@ -114,13 +138,13 @@ echo ATUALIZACAO CONCLUIDA COM SUCESSO!
 echo ============================================================
 echo.
 
-if not exist "%ROOT%\iniciar_sistema.bat" goto FIM
+if not exist "%ROOT%\iniciar_pc_local.bat" goto FIM
 set "START_NOW="
 set /p "START_NOW=Deseja iniciar o sistema agora? (S/N): "
 if /i not "%START_NOW%"=="S" goto FIM
 
 pushd "%ROOT%"
-call "%ROOT%\iniciar_sistema.bat"
+call "%ROOT%\iniciar_pc_local.bat"
 popd
 
 :FIM
@@ -155,6 +179,33 @@ for %%D in (
 )
 exit /b 0
 
+:FIND_PYTHON
+set "PYEXE="
+for /f "delims=" %%P in ('where python 2^>nul') do call :TRY_PY "%%P"
+if defined PYEXE exit /b 0
+
+where py >nul 2>&1
+if not errorlevel 1 (
+    for /f "delims=" %%P in ('py -3 -c "import sys; print(sys.executable)" 2^>nul') do call :TRY_PY "%%P"
+)
+if defined PYEXE exit /b 0
+
+for /d %%D in ("%LocalAppData%\Programs\Python\Python3*") do call :TRY_PY "%%D\python.exe"
+if defined PYEXE exit /b 0
+for /d %%D in ("%ProgramFiles%\Python3*") do call :TRY_PY "%%D\python.exe"
+if defined PYEXE exit /b 0
+exit /b 0
+
+:TRY_PY
+if defined PYEXE exit /b 0
+if not exist "%~1" exit /b 0
+echo "%~1" | find /i "WindowsApps" >nul
+if not errorlevel 1 exit /b 0
+"%~1" -c "import sys; sys.exit(0 if sys.version_info[:2] >= (3,8) else 1)" >nul 2>&1
+if errorlevel 1 exit /b 0
+set "PYEXE=%~1"
+exit /b 0
+
 
 rem ================================================================
 rem TRATAMENTO DE ERROS
@@ -167,13 +218,14 @@ goto ERROR
 echo [ERRO] Esta pasta nao possui repositorio Git (.git). Use o instalador primeiro.
 goto ERROR
 :ERROR_PULL
-echo [ERRO] git pull falhou. Verifique internet ou alteracoes locais pendentes.
+echo [ERRO] git pull falhou. Verifique sua internet ou alteracoes locais pendentes.
+echo        Se mexeu em algum arquivo local sem querer, rode "git reset --hard HEAD" e tente novamente.
 goto ERROR
 :ERROR_REQUIREMENTS
 echo [ERRO] requirements.txt nao encontrado.
 goto ERROR
 :ERROR_PYTHON
-echo [ERRO] Python nao encontrado para recriar o venv.
+echo [ERRO] Python 3.8+ nao encontrado para recriar o venv.
 goto ERROR
 :ERROR_VENV
 echo [ERRO] Falha ao criar backend\venv.
@@ -195,6 +247,10 @@ echo [ERRO] Nao foi possivel acessar a pasta do Mascote.
 goto ERROR
 :ERROR_NPM_MASCOTE
 echo [ERRO] npm install falhou na pasta do Mascote.
+goto ERROR
+:ERROR_ELECTRON_PATH
+echo [ERRO] O executavel do Electron (path.txt) nao foi baixado corretamente.
+echo        Confira se desktop-mascote\package.json tem "overrides": { "yauzl": "^3.3.1" }.
 goto ERROR
 
 :ERROR

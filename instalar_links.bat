@@ -35,7 +35,6 @@ set "ANSWER="
 set /p "ANSWER=Pressione S para continuar ou N para cancelar: "
 if /i not "%ANSWER%"=="S" goto CANCEL
 
-rem Garante que o PATH desta janela esteja atualizado desde o inicio
 call :REFRESH_PATH
 
 echo.
@@ -174,35 +173,35 @@ popd
 if not "%NPM_RC%"=="0" goto ERROR_NPM_INSTALL
 echo [OK] Dependencias React instaladas.
 
-if exist "%ROOT%\desktop-mascote\package.json" (
-    call :INSTALL_MASCOTE
-    if errorlevel 1 goto ERROR_NPM_MASCOTE
-)
+if exist "%ROOT%\desktop-mascote\package.json" call :INSTALL_MASCOTE
+if errorlevel 1 goto ERROR_NPM_MASCOTE
 
 rem ---------------------------------------------------------------
 echo.
 echo [7/7] Inicializacao...
-if exist "%ROOT%\backend\scripts\seed_links_legado.py" (
-    echo Executando rotina de banco existente...
-    pushd "%ROOT%"
-    set "PYTHONPATH=%ROOT%;%PYTHONPATH%"
-    "%VPY%" -m backend.scripts.seed_links_legado
-    set "SEED_RC=%ERRORLEVEL%"
-    popd
-    if not "%SEED_RC%"=="0" echo [AVISO] Rotina de banco retornou erro. Confira o banco antes de usar.
-)
+if not exist "%ROOT%\backend\scripts\seed_links_legado.py" goto AFTER_SEED
+echo Executando rotina de banco existente...
+pushd "%ROOT%"
+set "PYTHONPATH=%ROOT%;%PYTHONPATH%"
+"%VPY%" -m backend.scripts.seed_links_legado
+set "SEED_RC=%ERRORLEVEL%"
+popd
+if not "%SEED_RC%"=="0" echo [AVISO] Rotina de banco retornou erro. Confira o banco antes de usar.
+:AFTER_SEED
 
-if exist "%ROOT%\iniciar_sistema.bat" (
-    echo Executando iniciar_sistema.bat...
-    pushd "%ROOT%"
-    call "%ROOT%\iniciar_sistema.bat"
-    set "START_RC=%ERRORLEVEL%"
-    popd
-    if not "%START_RC%"=="0" echo [AVISO] iniciar_sistema.bat encerrou com codigo %START_RC%.
-) else (
-    echo [AVISO] iniciar_sistema.bat nao encontrado na raiz.
-)
+if not exist "%ROOT%\iniciar_pc_local.bat" goto NO_START_SCRIPT
+echo Executando iniciar_pc_local.bat...
+pushd "%ROOT%"
+call "%ROOT%\iniciar_pc_local.bat"
+set "START_RC=%ERRORLEVEL%"
+popd
+if not "%START_RC%"=="0" echo [AVISO] iniciar_pc_local.bat encerrou com codigo %START_RC%.
+goto FINAL_OK
 
+:NO_START_SCRIPT
+echo [AVISO] iniciar_pc_local.bat nao encontrado na raiz.
+
+:FINAL_OK
 echo.
 echo ============================================================
 echo INSTALADOR FINALIZADO
@@ -220,12 +219,31 @@ rem ================================================================
 echo Instalando dependencias do Mascote Desktop (Electron)...
 pushd "%ROOT%\desktop-mascote"
 if errorlevel 1 exit /b 1
+
+if exist "node_modules\electron" if not exist "node_modules\electron\path.txt" (
+    echo Limpando instalacao incompleta do Electron...
+    rmdir /s /q "node_modules\electron" >nul 2>&1
+)
+
 call npm install
 set "MASC_RC=%ERRORLEVEL%"
+if not "%MASC_RC%"=="0" goto MASCOTE_FAIL
+
+if not exist "node_modules\electron\path.txt" (
+    if exist "node_modules\electron\install.js" (
+        echo Finalizando instalacao do executavel do Electron...
+        node "node_modules\electron\install.js"
+    )
+)
+if not exist "node_modules\electron\path.txt" goto MASCOTE_FAIL
+
 popd
-if not "%MASC_RC%"=="0" exit /b 1
 echo [OK] Dependencias do Mascote Desktop instaladas.
 exit /b 0
+
+:MASCOTE_FAIL
+popd
+exit /b 1
 
 :REFRESH_PATH
 set "NEWPATH="
@@ -345,7 +363,8 @@ goto ERROR
 echo [ERRO] npm install falhou no frontend.
 goto ERROR
 :ERROR_NPM_MASCOTE
-echo [ERRO] npm install falhou no desktop-mascote.
+echo [ERRO] npm install ou instalacao do Electron falhou em desktop-mascote.
+echo        Confira se desktop-mascote\package.json possui overrides de yauzl ^>= 3.3.1.
 goto ERROR
 
 :ERROR
