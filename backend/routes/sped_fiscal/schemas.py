@@ -1,3 +1,4 @@
+# sites_hetosoft_react\backend\routes\sped_fiscal\schemas.py
 from typing import Any
 
 TABELAS_VALIDAS = ("MOVIMENTOS", "MOVIMENTOS_ITENS")

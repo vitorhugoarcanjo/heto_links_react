@@ -1,11 +1,12 @@
+# sites_hetosoft_react\backend\routes\sped_fiscal\txt_corrigido.py
 """Montagem determinística do .txt SPED corrigido.
 
 A IA sugere, por apontamento, a linha corrigida e onde ela está (numero_linha).
 Este módulo:
-  - localiza a linha no arquivo (cópia exata da IA; se ela errou a cópia, usa o numero_linha,
+- localiza a linha no arquivo (cópia exata da IA; se ela errou a cópia, usa o numero_linha,
     desde que seja o mesmo registro);
-  - valida a linha sugerida (mesmo registro, mesma quantidade de campos, formato com '|');
-  - troca só as linhas aprovadas e preserva todo o resto (inclusive a quebra de linha).
+- valida a linha sugerida (mesmo registro, mesma quantidade de campos, formato com '|');
+- troca só as linhas aprovadas e preserva todo o resto (inclusive a quebra de linha).
 
 Local sugerido: backend/routes/sped_fiscal/txt_corrigido.py
 """
@@ -26,6 +27,10 @@ def _campos(linha: str) -> list[str]:
 
 def _compacta(linha: str) -> str:
     return " ".join(linha.split())
+
+
+def _eh_inteiro_nao_booleano(valor: Any) -> bool:
+    return isinstance(valor, int) and not isinstance(valor, bool)
 
 
 def validar_linha_sped(original: str, nova: str) -> str | None:
@@ -71,8 +76,8 @@ def montar_txt_corrigido(
         idx = c.get("indice")
         orig = str(c.get("linha_original") or "").strip()
         nova = str(c.get("linha_nova") or "").strip()
-        num = c.get("numero_linha")
-        num = num if isinstance(num, int) and 1 <= num <= len(linhas) else None
+        num_raw = c.get("numero_linha")
+        num = num_raw if _eh_inteiro_nao_booleano(num_raw) and 1 <= num_raw <= len(linhas) else None
 
         def ignorar(motivo: str) -> None:
             ignoradas.append({"indice": idx, "motivo": motivo})
@@ -104,7 +109,10 @@ def montar_txt_corrigido(
                 continue
         # 2) a IA errou a cópia: confia no número da linha se for o mesmo registro
         elif num is not None:
-            candidata = linhas[num - 1]
+            candidata = linhas[num - 1].strip()
+            if not candidata:
+                ignorar(f"A linha {num} do arquivo está vazia.")
+                continue
             if _campos(candidata)[0] == _campos(nova)[0]:
                 alvo = num - 1
             else:
@@ -163,7 +171,7 @@ def anotar_itens(itens: list[Any], conteudo_txt: str) -> str:
                 "indice": i,
                 "linha_original": it.get("linha_txt_original", ""),
                 "linha_nova": it.get("linha_txt_sugerida", ""),
-                "numero_linha": num if isinstance(num, int) and num > 0 else None,
+                "numero_linha": num if _eh_inteiro_nao_booleano(num) and num > 0 else None,
             }
         )
 

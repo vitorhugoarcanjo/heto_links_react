@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { SidebarLayout } from './components/layout/SidebarLayout';
-import { ToastProvider } from './components/ui/ToastContext';
+import { ToastProvider } from './providers/ToastProvider';
 import type { AppConfig } from './features/links-board/types';
 import { LinksBoardPage } from './features/links-board/pages/LinksBoardPage';
 import { PreenchimentoNfeNfcePage } from './features/fiscal/pages/PreenchimentoNfeNfcePage';
 import { SpedFiscalPage } from './features/fiscal/pages/SpedFiscalPage';
+import { MascoteWidget } from './features/mascote';
 import type { RotaMenu } from './types/navigation';
 
 const STORAGE_ROTA_KEY = 'busca_ajuda_rota_ativa_v1';
@@ -22,6 +23,14 @@ const CONFIG_PADRAO: AppConfig = {
   versao: '1.0.0',
 };
 
+function isModoJanelaMascote(): boolean {
+  try {
+    return new URLSearchParams(window.location.search).get('mascote') === '1';
+  } catch {
+    return false;
+  }
+}
+
 function lerRotaSalva(): RotaMenu {
   try {
     const valor = localStorage.getItem(STORAGE_ROTA_KEY) as RotaMenu | null;
@@ -35,11 +44,36 @@ function lerRotaSalva(): RotaMenu {
 }
 
 export function App() {
+  const modoJanelaMascote = isModoJanelaMascote();
+
   const [rotaAtiva, setRotaAtiva] = useState<RotaMenu>(lerRotaSalva);
   const [config, setConfig] = useState<AppConfig>(CONFIG_PADRAO);
   const [erroApi, setErroApi] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!modoJanelaMascote) return;
+
+    document.documentElement.classList.add('mascote-janela-ativa');
+    document.body.classList.add('mascote-janela-ativa');
+
+    const rootEl = document.getElementById('root');
+    const fundoAnteriorRoot = rootEl?.style.background ?? '';
+    if (rootEl) {
+      rootEl.style.background = 'transparent';
+    }
+
+    return () => {
+      document.documentElement.classList.remove('mascote-janela-ativa');
+      document.body.classList.remove('mascote-janela-ativa');
+      if (rootEl) {
+        rootEl.style.background = fundoAnteriorRoot;
+      }
+    };
+  }, [modoJanelaMascote]);
+
+  useEffect(() => {
+    if (modoJanelaMascote) return;
+
     let ativo = true;
 
     async function carregarConfig() {
@@ -69,7 +103,7 @@ export function App() {
     return () => {
       ativo = false;
     };
-  }, []);
+  }, [modoJanelaMascote]);
 
   function handleSelecionarRota(novaRota: RotaMenu) {
     setRotaAtiva(novaRota);
@@ -78,6 +112,16 @@ export function App() {
     } catch {
       // fallback seguro se storage não estiver acessível
     }
+  }
+
+  if (modoJanelaMascote) {
+    return (
+      <ToastProvider>
+        <div className="mascote-desktop-root">
+          <MascoteWidget />
+        </div>
+      </ToastProvider>
+    );
   }
 
   return (
@@ -108,6 +152,8 @@ export function App() {
           </section>
         )}
       </SidebarLayout>
+
+      <MascoteWidget />
     </ToastProvider>
   );
 }

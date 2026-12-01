@@ -1,0 +1,179 @@
+.board-empty {
+  margin: 24px;
+  padding: 40px 24px;
+  text-align: center;
+  background: var(--bg-surface);
+  border: 1px dashed var(--border-subtle);
+  border-radius: var(--radius-lg);
+  color: var(--text-secondary);
+}
+
+.tabela-wrapper {
+  margin: 8px 24px 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  overflow-x: auto;
+}
+
+.tabela-links {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.tabela-links th {
+  padding: 12px 16px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-secondary);
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.tabela-links__th-acoes {
+  text-align: right;
+}
+
+.tabela-links td {
+  padding: 11px 16px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+  font-size: 13px;
+  vertical-align: middle;
+}
+
+.tabela-links tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.tabela-links tbody tr {
+  transition: background-color var(--transition-fast);
+}
+
+.tabela-links tbody tr:hover {
+  background: var(--bg-surface-hover);
+}
+
+.tabela-links__grupo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+
+.tabela-links__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.tabela-links__link {
+  color: var(--text-primary);
+  font-weight: 500;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  transition: color var(--transition-fast);
+}
+
+.tabela-links__link:hover {
+  color: var(--accent-cyan);
+  text-decoration: underline;
+}
+
+.tabela-links__link:focus-visible,
+.icon-btn:focus-visible {
+  outline: 2px solid var(--accent-cyan, #38bdf8);
+  outline-offset: 2px;
+}
+
+.tabela-links__url {
+  color: var(--text-muted);
+  font-size: 12px;
+  max-width: 340px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+
+.tabela-links__acoes {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.icon-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: transform var(--transition-fast),
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.icon-btn:hover {
+  background: var(--bg-elevated);
+  color: var(--accent-cyan);
+  transform: scale(1.06);
+}
+
+.icon-btn--danger:hover {
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+}
+
+@media (max-width: 768px) {
+  .tabela-wrapper {
+    margin: 8px 16px 12px;
+  }
+
+  .tabela-links__url {
+    max-width: 200px;
+  }
+}
+
+@media (max-width: 480px) {
+  .tabela-wrapper {
+    margin: 8px 12px 12px;
+  }
+
+  .board-empty {
+    margin: 12px;
+    padding: 28px 16px;
+  }
+
+  .tabela-links__url {
+    max-width: 140px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabela-links tbody tr,
+  .tabela-links__link,
+  .icon-btn {
+    transition: none;
+  }
+
+  .icon-btn:hover {
+    transform: none;
+  }
+}

@@ -1,3 +1,4 @@
+# backend\routes\preenc_nfe_nfce\queries.py
 from pathlib import Path
 
 CONFIG_MODELO_FISCAL: dict[str, dict[str, str]] = {
@@ -20,19 +21,16 @@ def obter_config_modelo(modelo: str) -> dict[str, str]:
 
 
 def obter_caminho_modelo_docx() -> Path:
-    atual = Path(__file__).resolve()
-    caminhos_relativos = [
-        Path("data") / "modelo_doc_nfe_nfce" / "modelo_sequencia_faltante.docx",
-        Path("backend") / "data" / "modelo_doc_nfe_nfce" / "modelo_sequencia_faltante.docx",
-    ]
-    for pai in [atual.parent, *atual.parents]:
-        for rel in caminhos_relativos:
-            candidato = pai / rel
-            if candidato.exists():
-                return candidato
-    return (
-        Path(__file__).resolve().parents[2]
+    backend_dir = Path(__file__).resolve().parents[2]
+    caminho_padrao = (
+        backend_dir
         / "data"
         / "modelo_doc_nfe_nfce"
         / "modelo_sequencia_faltante.docx"
+    )
+    if caminho_padrao.exists():
+        return caminho_padrao
+
+    raise FileNotFoundError(
+        f"Modelo Word não encontrado em: {caminho_padrao}"
     )

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import styles from '../../pages/SpedFiscalPage.module.css';
 
 interface AjudaBlocoProps {
   texto: string;
@@ -6,20 +7,47 @@ interface AjudaBlocoProps {
 
 export const AjudaBloco: React.FC<AjudaBlocoProps> = ({ texto }) => {
   const [aberto, setAberto] = useState(false);
+  const wrapRef = useRef<HTMLSpanElement>(null);
+  const popoverId = useId();
+
+  useEffect(() => {
+    if (!aberto) return;
+
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setAberto(false);
+      }
+    }
+
+    function handleClickOutside(e: MouseEvent) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setAberto(false);
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handleClickOutside);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [aberto]);
 
   return (
-    <span className="sped-ajuda-wrap">
+    <span ref={wrapRef} className={styles['sped-ajuda-wrap']}>
       <button
         type="button"
-        className="sped-ajuda-btn"
+        className={styles['sped-ajuda-btn']}
         aria-label="Ver explicação deste bloco"
         aria-expanded={aberto}
+        aria-controls={aberto ? popoverId : undefined}
         onClick={() => setAberto((v) => !v)}
       >
         ?
       </button>
       {aberto && (
-        <span role="tooltip" className="sped-ajuda-popover">
+        <span id={popoverId} role="note" className={styles['sped-ajuda-popover']}>
           {texto}
         </span>
       )}

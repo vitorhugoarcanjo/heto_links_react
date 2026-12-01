@@ -1,23 +1,31 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useToast } from '../../../components/ui/ToastContext';
+import { LoadingModal } from '../../../components/ui/LoadingModal/LoadingModal';
+import { useToast } from '../../../hooks/useToast';
 import type { ModeloDocumentoFiscal } from '../../../types/navigation';
 import { EmpresaModeloCard } from '../components/preenc_nfe_nfce/EmpresaModeloCard';
 import { LancamentoDocumentosCard } from '../components/preenc_nfe_nfce/LancamentoDocumentosCard';
 import { ListaAgrupadaCard } from '../components/preenc_nfe_nfce/ListaAgrupadaCard';
-import { baixarSequenciaDocx } from '../services/nfeNfceDocxService';
-import { CONFIG_MODELO_FISCAL, type RegistroDocItem } from '../types/nfeNfce';
+import { baixarSequenciaDocx } from '../services/nfeNfce/api';
+import { CONFIG_MODELO_FISCAL, type RegistroDocItem } from '../types/nfeNfce/types';
 import {
   agruparRegistrosParaWord,
   cnpjTem14Digitos,
+  formatarCnpj,
   montarLinhasPayloadWord,
   normalizarChaveGrupo,
   parsearNumerosDocumento,
-} from '../utils/nfeNfceUtils';
-import './SpedFiscalPage.css';
+} from '../utils/nfeNfce/nfeNfceUtils';
+import styles from './PreenchimentoNfeNfcePage.module.css';
 
 interface PreenchimentoNfeNfcePageProps {
   modeloInicial?: ModeloDocumentoFiscal;
 }
+
+const ETAPAS_GERACAO_DOCX = [
+  'Consolidando documentos e linhas...',
+  'Enviando sequência ao servidor...',
+  'Montando arquivo Word (.docx)...',
+];
 
 function sanitizarParteArquivo(texto: string): string {
   return texto
@@ -46,15 +54,11 @@ export const PreenchimentoNfeNfcePage: React.FC<PreenchimentoNfeNfcePageProps> =
   const [ordemChaves, setOrdemChaves] = useState<string[]>([]);
   const [gerando, setGerando] = useState(false);
 
+  const serieInputRef = useRef<HTMLInputElement | null>(null);
   const geracaoIdRef = useRef(0);
   const emExecucaoRef = useRef(false);
-  const timeoutGeracaoRef = useRef<number | null>(null);
 
   function liberarGeracao() {
-    if (timeoutGeracaoRef.current !== null) {
-      window.clearTimeout(timeoutGeracaoRef.current);
-      timeoutGeracaoRef.current = null;
-    }
     emExecucaoRef.current = false;
     setGerando(false);
   }
@@ -76,6 +80,15 @@ export const PreenchimentoNfeNfcePage: React.FC<PreenchimentoNfeNfcePageProps> =
     [registros, ordemChaves],
   );
 
+  const detalhesModal = useMemo(
+    () => [
+      `Modelo ${modeloDocumento}`,
+      `${registros.length} doc(s)`,
+      `${linhasAgrupadas.length} linha(s) Word`,
+    ],
+    [modeloDocumento, registros.length, linhasAgrupadas.length],
+  );
+
   function limparCamposLancamento() {
     setSerie('');
     setMesAnoEmissao('');
@@ -83,8 +96,7 @@ export const PreenchimentoNfeNfcePage: React.FC<PreenchimentoNfeNfcePageProps> =
     setNumerosTexto('');
 
     window.requestAnimationFrame(() => {
-      const campoSerie = document.getElementById('doc-serie') as HTMLInputElement | null;
-      campoSerie?.focus();
+      serieInputRef.current?.focus();
     });
   }
 
@@ -190,12 +202,6 @@ export const PreenchimentoNfeNfcePage: React.FC<PreenchimentoNfeNfcePageProps> =
     emExecucaoRef.current = true;
     setGerando(true);
 
-    timeoutGeracaoRef.current = window.setTimeout(() => {
-      if (idExecucao === geracaoIdRef.current) {
-        liberarGeracao();
-      }
-    }, 15000);
-
     try {
       const empresaSlug = sanitizarParteArquivo(nomeEmpresa.trim()) || 'Empresa';
       const nomeArquivo = `Sequencia_Faltante_${configAtual.sufixoArquivo}_${empresaSlug}.docx`;
@@ -205,7 +211,7 @@ export const PreenchimentoNfeNfcePage: React.FC<PreenchimentoNfeNfcePageProps> =
           modelo: modeloDocumento,
           variaveis: {
             NOME_EMPRESA: nomeEmpresa.trim(),
-            CNPJ_EMPRESA: cnpjEmpresa.trim(),
+            CNPJ_EMPRESA: formatarCnpj(cnpjEmpresa),
           },
           linhas_word: montarLinhasPayloadWord(linhasAgrupadas),
         },
@@ -215,7 +221,11 @@ export const PreenchimentoNfeNfcePage: React.FC<PreenchimentoNfeNfcePageProps> =
       toastSuccess(`Arquivo ${nomeArquivo} gerado com ${linhasAgrupadas.length} linha(s).`);
     } catch (err) {
       if (idExecucao !== geracaoIdRef.current) return;
-      toastError(err instanceof Error ? err.message : 'Erro ao gerar o .docx.');
+      const mensagemErro =
+        err instanceof Error && err.message.trim()
+          ? err.message
+          : 'Não foi possível gerar o arquivo .docx. Tente novamente.';
+      toastError(mensagemErro);
     } finally {
       if (idExecucao === geracaoIdRef.current) {
         liberarGeracao();
@@ -224,22 +234,30 @@ export const PreenchimentoNfeNfcePage: React.FC<PreenchimentoNfeNfcePageProps> =
   }
 
   return (
-    <section className="sped-page">
-      <header className="sped-header">
+    <section className={styles['nfe-page']}>
+      <LoadingModal
+        aberto={gerando}
+        titulo="Gerando documento Word"
+        etapas={ETAPAS_GERACAO_DOCX}
+        detalhes={detalhesModal}
+        dica="Aguarde a conclusão do download para evitar cliques duplicados."
+      />
+
+      <header className={styles['nfe-header']}>
         <div>
           <h2>Preenchimento NF-e e NFC-e</h2>
-          <p className="sped-subtitle">
+          <p className={styles['nfe-subtitle']}>
             <strong>{configAtual.titulo}</strong> · Coluna:{' '}
             <strong>{configAtual.colunaSequencia}</strong>
           </p>
         </div>
-        <div className="sped-stats">
-          <div className="sped-stat-pill">
-            <span className="sped-stat-label">Docs</span>
+        <div className={styles['nfe-stats']}>
+          <div className={styles['nfe-stat-pill']}>
+            <span className={styles['nfe-stat-label']}>Docs</span>
             <strong>{registros.length}</strong>
           </div>
-          <div className="sped-stat-pill">
-            <span className="sped-stat-label">Linhas Word</span>
+          <div className={styles['nfe-stat-pill']}>
+            <span className={styles['nfe-stat-label']}>Linhas Word</span>
             <strong>{linhasAgrupadas.length}</strong>
           </div>
         </div>
@@ -255,6 +273,7 @@ export const PreenchimentoNfeNfcePage: React.FC<PreenchimentoNfeNfcePageProps> =
       />
 
       <LancamentoDocumentosCard
+        serieInputRef={serieInputRef}
         serie={serie}
         onChangeSerie={setSerie}
         onExcedeuSerie={() => toastWarning('A Série aceita no máximo 3 dígitos.')}

@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import type { ModeloDocumentoFiscal } from '../../../../types/navigation';
-import { formatarCnpj } from '../../utils/nfeNfceUtils';
+import { formatarCnpj, formatarNomeEmpresa } from '../../utils/nfeNfce/nfeNfceUtils';
+import styles from '../../pages/PreenchimentoNfeNfcePage.module.css';
 
 interface EmpresaModeloCardProps {
   modeloDocumento: ModeloDocumentoFiscal;
@@ -9,6 +10,11 @@ interface EmpresaModeloCardProps {
   onChangeNomeEmpresa: (valor: string) => void;
   cnpjEmpresa: string;
   onChangeCnpjEmpresa: (valor: string) => void;
+  serieInputRef?: React.RefObject<HTMLInputElement | null>;
+}
+
+function joinClasses(...classes: Array<string | false | null | undefined>): string {
+  return classes.filter(Boolean).join(' ');
 }
 
 export const EmpresaModeloCard: React.FC<EmpresaModeloCardProps> = ({
@@ -18,6 +24,7 @@ export const EmpresaModeloCard: React.FC<EmpresaModeloCardProps> = ({
   onChangeNomeEmpresa,
   cnpjEmpresa,
   onChangeCnpjEmpresa,
+  serieInputRef,
 }) => {
   const cnpjRef = useRef<HTMLInputElement>(null);
 
@@ -31,26 +38,40 @@ export const EmpresaModeloCard: React.FC<EmpresaModeloCardProps> = ({
   function handleKeyDownCnpj(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Enter') {
       e.preventDefault();
-      const campoSerie = document.getElementById('doc-serie') as HTMLInputElement | null;
-      campoSerie?.focus();
+      if (serieInputRef?.current) {
+        serieInputRef.current.focus();
+      } else {
+        const campoSerie = document.getElementById('doc-serie') as HTMLInputElement | null;
+        campoSerie?.focus();
+      }
     }
   }
 
   return (
-    <div className="sped-card">
-      <div className="sped-section-title">
+    <div className={styles['nfe-card']}>
+      <div className={styles['nfe-section-title']}>
         <h3>Empresa e Modelo</h3>
-        <div className="sped-actions" style={{ marginTop: 0 }}>
+        <div className={styles['nfe-actions']}>
           <button
             type="button"
-            className={`sped-btn sped-btn-sm ${modeloDocumento === 'NF-E' ? 'sped-btn-primary' : ''}`}
+            aria-pressed={modeloDocumento === 'NF-E'}
+            className={joinClasses(
+              styles['nfe-btn'],
+              styles['nfe-btn-sm'],
+              modeloDocumento === 'NF-E' && styles['nfe-btn-primary'],
+            )}
             onClick={() => onChangeModelo('NF-E')}
           >
             NF-E
           </button>
           <button
             type="button"
-            className={`sped-btn sped-btn-sm ${modeloDocumento === 'NFC-E' ? 'sped-btn-primary' : ''}`}
+            aria-pressed={modeloDocumento === 'NFC-E'}
+            className={joinClasses(
+              styles['nfe-btn'],
+              styles['nfe-btn-sm'],
+              modeloDocumento === 'NFC-E' && styles['nfe-btn-primary'],
+            )}
             onClick={() => onChangeModelo('NFC-E')}
           >
             NFC-E
@@ -58,21 +79,21 @@ export const EmpresaModeloCard: React.FC<EmpresaModeloCardProps> = ({
         </div>
       </div>
 
-      <div className="sped-grid-2">
-        <div className="sped-form-group">
+      <div className={styles['nfe-grid-2']}>
+        <div className={styles['nfe-form-group']}>
           <label htmlFor="empresa-nome">Razão Social / Nome da Empresa</label>
           <input
             id="empresa-nome"
             type="text"
-            className="sped-input"
+            className={styles['nfe-input']}
             placeholder="Ex.: Empresa Exemplo Ltda"
             value={nomeEmpresa}
-            onChange={(e) => onChangeNomeEmpresa(e.target.value)}
+            onChange={(e) => onChangeNomeEmpresa(formatarNomeEmpresa(e.target.value))}
             onKeyDown={handleKeyDownEmpresa}
           />
         </div>
 
-        <div className="sped-form-group">
+        <div className={styles['nfe-form-group']}>
           <label htmlFor="empresa-cnpj">CNPJ</label>
           <input
             ref={cnpjRef}
@@ -80,7 +101,7 @@ export const EmpresaModeloCard: React.FC<EmpresaModeloCardProps> = ({
             type="text"
             inputMode="numeric"
             maxLength={18}
-            className="sped-input"
+            className={styles['nfe-input']}
             placeholder="00.000.000/0000-00"
             value={cnpjEmpresa}
             onChange={(e) => onChangeCnpjEmpresa(formatarCnpj(e.target.value))}

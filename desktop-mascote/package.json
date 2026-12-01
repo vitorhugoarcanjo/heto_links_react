@@ -1,0 +1,19 @@
+{
+  "name": "hetosoft-mascote-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^33.0.0"
+  },
+  "allowScripts": {
+    "electron@33.4.11": true,
+    "uiohook-napi@1.5.5": true
+  },
+  "dependencies": {
+    "uiohook-napi": "^1.5.5"
+  }
+}

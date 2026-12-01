@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import type { LinhaAgrupadaWord } from '../../types/nfeNfce';
-import '../../pages/SpedFiscalPage.css';
+import type { LinhaAgrupadaWord } from '../../types/nfeNfce/types';
+import styles from '../../pages/PreenchimentoNfeNfcePage.module.css';
 
 interface ListaAgrupadaCardProps {
   linhasAgrupadas: LinhaAgrupadaWord[];
@@ -11,6 +11,10 @@ interface ListaAgrupadaCardProps {
   onReordenarLinhas: (novaOrdemChaves: string[]) => void;
   onLimparTudo: () => void;
   onGerarDocx: () => void;
+}
+
+function joinClasses(...classes: Array<string | false | null | undefined>): string {
+  return classes.filter(Boolean).join(' ');
 }
 
 export const ListaAgrupadaCard: React.FC<ListaAgrupadaCardProps> = ({
@@ -26,7 +30,13 @@ export const ListaAgrupadaCard: React.FC<ListaAgrupadaCardProps> = ({
   const [indiceArrastando, setIndiceArrastando] = useState<number | null>(null);
   const [indiceSobre, setIndiceSobre] = useState<number | null>(null);
 
+  function limparEstadoArraste() {
+    setIndiceArrastando(null);
+    setIndiceSobre(null);
+  }
+
   function handleDragStart(e: React.DragEvent<HTMLDivElement>, idx: number) {
+    if (gerando) return;
     setIndiceArrastando(idx);
     setIndiceSobre(idx);
     e.dataTransfer.effectAllowed = 'move';
@@ -34,6 +44,7 @@ export const ListaAgrupadaCard: React.FC<ListaAgrupadaCardProps> = ({
   }
 
   function handleDragOver(e: React.DragEvent<HTMLDivElement>, idx: number) {
+    if (gerando) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
     if (indiceArrastando !== null && indiceSobre !== idx) {
@@ -42,46 +53,60 @@ export const ListaAgrupadaCard: React.FC<ListaAgrupadaCardProps> = ({
   }
 
   function handleDrop(e: React.DragEvent<HTMLDivElement>, idxDestino: number) {
+    if (gerando) return;
     e.preventDefault();
-    const origem = indiceArrastando ?? Number(e.dataTransfer.getData('text/plain'));
-    if (Number.isNaN(origem) || origem < 0 || origem === idxDestino) {
-      setIndiceArrastando(null);
-      setIndiceSobre(null);
+
+    const origemBruta = indiceArrastando ?? Number(e.dataTransfer.getData('text/plain'));
+    const origem = Number.isInteger(origemBruta) ? origemBruta : -1;
+
+    if (
+      origem < 0 ||
+      origem >= linhasAgrupadas.length ||
+      idxDestino < 0 ||
+      idxDestino >= linhasAgrupadas.length ||
+      origem === idxDestino
+    ) {
+      limparEstadoArraste();
       return;
     }
 
     const copia = [...linhasAgrupadas];
     const [movido] = copia.splice(origem, 1);
+    if (!movido) {
+      limparEstadoArraste();
+      return;
+    }
+
     copia.splice(idxDestino, 0, movido);
-
     onReordenarLinhas(copia.map((item) => item.chaveGrupo));
-    setIndiceArrastando(null);
-    setIndiceSobre(null);
-  }
-
-  function handleDragEnd() {
-    setIndiceArrastando(null);
-    setIndiceSobre(null);
+    limparEstadoArraste();
   }
 
   return (
-    <div className="sped-card">
-      <div className="sped-section-title">
+    <div className={styles['nfe-card']}>
+      <div className={styles['nfe-section-title']}>
         <div>
           <h3>Lista ({linhasAgrupadas.length} linha(s) no Word)</h3>
           {linhasAgrupadas.length > 1 && (
-            <span className="sped-hint">Arraste qualquer linha para cima ou para baixo.</span>
+            <span className={styles['nfe-hint']}>
+              Arraste qualquer linha para cima ou para baixo.
+            </span>
           )}
         </div>
-        <div className="sped-actions" style={{ marginTop: 0 }}>
+        <div className={styles['nfe-actions']}>
           {temRegistros && (
-            <button type="button" className="sped-btn sped-btn-sm" onClick={onLimparTudo}>
+            <button
+              type="button"
+              className={joinClasses(styles['nfe-btn'], styles['nfe-btn-sm'])}
+              disabled={gerando}
+              onClick={onLimparTudo}
+            >
               Limpar
             </button>
           )}
           <button
             type="button"
-            className="sped-btn sped-btn-primary"
+            className={joinClasses(styles['nfe-btn'], styles['nfe-btn-primary'])}
             disabled={gerando || linhasAgrupadas.length === 0}
             onClick={onGerarDocx}
           >
@@ -91,9 +116,9 @@ export const ListaAgrupadaCard: React.FC<ListaAgrupadaCardProps> = ({
       </div>
 
       {linhasAgrupadas.length === 0 ? (
-        <p className="sped-hint">Nenhum documento adicionado.</p>
+        <p className={styles['nfe-hint']}>Nenhum documento adicionado.</p>
       ) : (
-        <div className="nfe-lista-compacta">
+        <div className={styles['nfe-lista-compacta']}>
           {linhasAgrupadas.map((grupo, idx) => {
             const estaArrastando = indiceArrastando === idx;
             const abreEmbaixo =
@@ -112,32 +137,30 @@ export const ListaAgrupadaCard: React.FC<ListaAgrupadaCardProps> = ({
             return (
               <div
                 key={grupo.chaveGrupo}
-                draggable
+                draggable={!gerando}
                 onDragStart={(e) => handleDragStart(e, idx)}
                 onDragOver={(e) => handleDragOver(e, idx)}
                 onDrop={(e) => handleDrop(e, idx)}
-                onDragEnd={handleDragEnd}
-                className={[
-                  'nfe-linha-card',
-                  estaArrastando ? 'nfe-linha-card--arrastando' : '',
-                  abreEmbaixo ? 'nfe-linha-card--abre-embaixo' : '',
-                  abreEmcima ? 'nfe-linha-card--abre-emcima' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
+                onDragEnd={limparEstadoArraste}
+                className={joinClasses(
+                  styles['nfe-linha-card'],
+                  estaArrastando && styles['nfe-linha-card--arrastando'],
+                  abreEmbaixo && styles['nfe-linha-card--abre-embaixo'],
+                  abreEmcima && styles['nfe-linha-card--abre-emcima'],
+                )}
               >
-                <div className="nfe-linha-header">
-                  <div className="nfe-linha-identidade">
-                    <span className="nfe-linha-numero">{idx + 1}</span>
+                <div className={styles['nfe-linha-header']}>
+                  <div className={styles['nfe-linha-identidade']}>
+                    <span className={styles['nfe-linha-numero']}>{idx + 1}</span>
 
                     <div>
-                      <div className="nfe-linha-titulo">
+                      <div className={styles['nfe-linha-titulo']}>
                         <strong>Linha {idx + 1}</strong>
                         <span>·</span>
                         <span>Série</span>
                         <code>{grupo.serie}</code>
                       </div>
-                      <div className="nfe-linha-meta">
+                      <div className={styles['nfe-linha-meta']}>
                         <span>
                           Emissão: <strong>{grupo.mesAnoEmissao || '—'}</strong>
                         </span>
@@ -151,9 +174,11 @@ export const ListaAgrupadaCard: React.FC<ListaAgrupadaCardProps> = ({
 
                   <button
                     type="button"
+                    disabled={gerando}
                     aria-label={`Remover linha ${idx + 1}`}
                     title="Remover linha"
-                    className="nfe-btn-remover-linha"
+                    className={styles['nfe-btn-remover-linha']}
+                    onMouseDown={(e) => e.stopPropagation()}
                     onClick={(e) => {
                       e.stopPropagation();
                       onRemoverLinha(grupo.chaveGrupo);
@@ -163,15 +188,20 @@ export const ListaAgrupadaCard: React.FC<ListaAgrupadaCardProps> = ({
                   </button>
                 </div>
 
-                <div className="nfe-tags-lista">
+                <div className={styles['nfe-tags-lista']}>
                   {grupo.itens.map((item) => (
-                    <span key={item.id} className="sped-badge nfe-tag-item">
+                    <span
+                      key={item.id}
+                      className={joinClasses(styles['nfe-badge'], styles['nfe-tag-item'])}
+                    >
                       <span>{item.numeroDoc}</span>
                       <button
                         type="button"
+                        disabled={gerando}
                         aria-label={`Remover documento ${item.numeroDoc}`}
                         title={`Remover ${item.numeroDoc}`}
-                        className="nfe-btn-remover-tag"
+                        className={styles['nfe-btn-remover-tag']}
+                        onMouseDown={(e) => e.stopPropagation()}
                         onClick={(e) => {
                           e.stopPropagation();
                           onRemoverDocumento(item.id);
@@ -183,7 +213,7 @@ export const ListaAgrupadaCard: React.FC<ListaAgrupadaCardProps> = ({
                   ))}
                 </div>
 
-                <p className="nfe-linha-word">
+                <p className={styles['nfe-linha-word']}>
                   <span>Word:</span>
                   <code>{grupo.numerosFormatados}</code>
                 </p>

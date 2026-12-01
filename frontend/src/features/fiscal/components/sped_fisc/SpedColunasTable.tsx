@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import type { ColunaFiscal, FiltroRelevancia } from '../types';
+import { useToast } from '../../../../hooks/useToast';
+import type { ColunaFiscal, FiltroRelevancia } from '../../types/spedFiscal/types';
 import { AjudaBloco } from './AjudaBloco';
+import styles from '../../pages/SpedFiscalPage.module.css';
 
 interface SpedColunasTableProps {
   colunas: ColunaFiscal[];
@@ -24,6 +26,10 @@ interface SpedColunasTableProps {
   onRemover: (item: ColunaFiscal) => Promise<void>;
 }
 
+function joinClasses(...classes: Array<string | false | null | undefined>): string {
+  return classes.filter(Boolean).join(' ');
+}
+
 export const SpedColunasTable: React.FC<SpedColunasTableProps> = ({
   colunas,
   categorias,
@@ -42,6 +48,7 @@ export const SpedColunasTable: React.FC<SpedColunasTableProps> = ({
   onAtualizar,
   onRemover,
 }) => {
+  const { toastSuccess, toastError } = useToast();
   const [exibirCampos, setExibirCampos] = useState(false);
 
   const pctAtivas = totalGeral > 0 ? Math.round((totalAtivas / totalGeral) * 100) : 0;
@@ -58,20 +65,55 @@ export const SpedColunasTable: React.FC<SpedColunasTableProps> = ({
     onChangeBusca('');
   }
 
+  async function handleAtualizar(
+    item: ColunaFiscal,
+    patch: { relevante_sped?: boolean; categoria?: string; descricao?: string },
+    feedbackTexto?: string
+  ) {
+    try {
+      await onAtualizar(item, patch);
+      if (feedbackTexto) {
+        toastSuccess(feedbackTexto);
+      }
+    } catch (err) {
+      toastError(
+        err instanceof Error && err.message.trim()
+          ? err.message
+          : `Não foi possível atualizar o campo ${item.coluna}.`
+      );
+    }
+  }
+
+  async function handleRemover(item: ColunaFiscal) {
+    if (!window.confirm(`Excluir o campo ${item.coluna} do dicionário?`)) {
+      return;
+    }
+    try {
+      await onRemover(item);
+      toastSuccess(`Campo ${item.coluna} removido do dicionário.`);
+    } catch (err) {
+      toastError(
+        err instanceof Error && err.message.trim()
+          ? err.message
+          : `Não foi possível excluir o campo ${item.coluna}.`
+      );
+    }
+  }
+
   return (
-    <div className="sped-card">
-      <div className="sped-section-title">
-        <div className="sped-titulo-com-ajuda">
+    <div className={styles['sped-card']}>
+      <div className={styles['sped-section-title']}>
+        <div className={styles['sped-titulo-com-ajuda']}>
           <h3>Dicionário de Campos</h3>
           <AjudaBloco texto="Define quais colunas de MOVIMENTOS e MOVIMENTOS_ITENS entram no contexto da IA e o que cada campo representa. Fica salvo no SQLite." />
         </div>
 
-        <div className="sped-section-acoes">
-          <span className="sped-badge sped-badge--ia">
+        <div className={styles['sped-section-acoes']}>
+          <span className={joinClasses(styles['sped-badge'], styles['sped-badge--ia'])}>
             {totalAtivas}/{totalGeral} ativos na IA
           </span>
-          <label className="sped-switch" htmlFor="toggle-dicionario-campos">
-            <span className="sped-switch-label">
+          <label className={styles['sped-switch']} htmlFor="toggle-dicionario-campos">
+            <span className={styles['sped-switch-label']}>
               {exibirCampos ? 'Ocultar campos' : 'Mostrar campos'}
             </span>
             <input
@@ -80,13 +122,13 @@ export const SpedColunasTable: React.FC<SpedColunasTableProps> = ({
               checked={exibirCampos}
               onChange={(e) => setExibirCampos(e.target.checked)}
             />
-            <span className="sped-switch-track" aria-hidden="true" />
+            <span className={styles['sped-switch-track']} aria-hidden="true" />
           </label>
         </div>
       </div>
 
       <div
-        className="sped-meter"
+        className={styles['sped-meter']}
         role="progressbar"
         aria-valuenow={pctAtivas}
         aria-valuemin={0}
@@ -97,7 +139,7 @@ export const SpedColunasTable: React.FC<SpedColunasTableProps> = ({
       </div>
 
       {!exibirCampos && (
-        <p className="sped-hint">
+        <p className={styles['sped-hint']}>
           Ative “Mostrar campos” para filtrar, descrever e escolher o que a IA enxerga em cada
           coluna.
         </p>
@@ -105,12 +147,12 @@ export const SpedColunasTable: React.FC<SpedColunasTableProps> = ({
 
       {exibirCampos && (
         <>
-          <div className="sped-filtros">
-            <div className="sped-filtro-campo">
+          <div className={styles['sped-filtros']}>
+            <div className={styles['sped-filtro-campo']}>
               <label htmlFor="filtro-origem">Parte da nota</label>
               <select
                 id="filtro-origem"
-                className="sped-select"
+                className={styles['sped-select']}
                 value={filtroTabela}
                 onChange={(e) => onChangeFiltroTabela(e.target.value)}
               >
@@ -120,11 +162,11 @@ export const SpedColunasTable: React.FC<SpedColunasTableProps> = ({
               </select>
             </div>
 
-            <div className="sped-filtro-campo">
+            <div className={styles['sped-filtro-campo']}>
               <label htmlFor="filtro-uso-ia">Uso na IA</label>
               <select
                 id="filtro-uso-ia"
-                className="sped-select"
+                className={styles['sped-select']}
                 value={filtroRelevancia}
                 onChange={(e) => onChangeFiltroRelevancia(e.target.value as FiltroRelevancia)}
               >
@@ -134,11 +176,11 @@ export const SpedColunasTable: React.FC<SpedColunasTableProps> = ({
               </select>
             </div>
 
-            <div className="sped-filtro-campo">
+            <div className={styles['sped-filtro-campo']}>
               <label htmlFor="filtro-grupo">Grupo</label>
               <select
                 id="filtro-grupo"
-                className="sped-select"
+                className={styles['sped-select']}
                 value={filtroCategoria}
                 onChange={(e) => onChangeFiltroCategoria(e.target.value)}
               >
@@ -151,12 +193,12 @@ export const SpedColunasTable: React.FC<SpedColunasTableProps> = ({
               </select>
             </div>
 
-            <div className="sped-filtro-campo">
+            <div className={styles['sped-filtro-campo']}>
               <label htmlFor="filtro-busca-campo">Buscar campo</label>
               <input
                 id="filtro-busca-campo"
                 type="text"
-                className="sped-input"
+                className={styles['sped-input']}
                 placeholder="Ex.: CHAVE, CFOP, ID_MOV..."
                 value={busca}
                 onChange={(e) => onChangeBusca(e.target.value)}
@@ -164,33 +206,37 @@ export const SpedColunasTable: React.FC<SpedColunasTableProps> = ({
             </div>
           </div>
 
-          <div className="sped-filtro-rodape">
-            <span className="sped-hint">Exibindo {totalFiltradas} campo(s).</span>
+          <div className={styles['sped-filtro-rodape']}>
+            <span className={styles['sped-hint']}>Exibindo {totalFiltradas} campo(s).</span>
             {temFiltro && (
-              <button type="button" className="sped-btn sped-btn-sm" onClick={limparFiltros}>
+              <button
+                type="button"
+                className={joinClasses(styles['sped-btn'], styles['sped-btn-sm'])}
+                onClick={limparFiltros}
+              >
                 Limpar filtros
               </button>
             )}
           </div>
 
           {loading && colunas.length === 0 ? (
-            <p className="sped-hint">Carregando campos...</p>
+            <p className={styles['sped-hint']}>Carregando campos...</p>
           ) : (
-            <div className="sped-table-wrap">
-              <table className="sped-table">
+            <div className={styles['sped-table-wrap']}>
+              <table className={styles['sped-table']}>
                 <thead>
                   <tr>
-                    <th className="sped-col-ia">Na IA</th>
-                    <th className="sped-col-campo">Campo</th>
-                    <th className="sped-col-grupo">Grupo</th>
+                    <th className={styles['sped-col-ia']}>Na IA</th>
+                    <th className={styles['sped-col-campo']}>Campo</th>
+                    <th className={styles['sped-col-grupo']}>Grupo</th>
                     <th>O que significa</th>
-                    <th className="sped-col-acoes">Ações</th>
+                    <th className={styles['sped-col-acoes']}>Ações</th>
                   </tr>
                 </thead>
                 <tbody>
                   {colunas.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="sped-tabela-vazia">
+                      <td colSpan={5} className={styles['sped-tabela-vazia']}>
                         Nenhum campo encontrado com esses filtros.
                       </td>
                     </tr>
@@ -200,12 +246,16 @@ export const SpedColunasTable: React.FC<SpedColunasTableProps> = ({
                         key={`${item.tabela}-${item.coluna}`}
                         item={item}
                         onToggle={() =>
-                          onAtualizar(item, { relevante_sped: !item.relevante_sped })
+                          handleAtualizar(item, { relevante_sped: !item.relevante_sped })
                         }
                         onSalvar={(cat, desc) =>
-                          onAtualizar(item, { categoria: cat, descricao: desc })
+                          handleAtualizar(
+                            item,
+                            { categoria: cat, descricao: desc },
+                            `Campo ${item.coluna} salvo.`
+                          )
                         }
-                        onExcluir={() => onRemover(item)}
+                        onExcluir={() => handleRemover(item)}
                       />
                     ))
                   )}
@@ -227,7 +277,7 @@ const LinhaColunaFiscal: React.FC<{
 }> = ({ item, onToggle, onSalvar, onExcluir }) => {
   const [cat, setCat] = useState(item.categoria);
   const [desc, setDesc] = useState(item.descricao);
-  const [salvando, setSalvando] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
   const alterado = cat !== item.categoria || desc !== item.descricao;
 
   useEffect(() => {
@@ -236,18 +286,22 @@ const LinhaColunaFiscal: React.FC<{
   }, [item.categoria, item.descricao]);
 
   async function salvar() {
-    if (!alterado || salvando) return;
-    setSalvando(true);
+    if (!alterado || ocupado) return;
+    setOcupado(true);
     try {
       await onSalvar(cat, desc);
     } finally {
-      setSalvando(false);
+      setOcupado(false);
     }
   }
 
   async function excluir() {
-    if (window.confirm(`Excluir o campo ${item.coluna} do dicionário?`)) {
+    if (ocupado) return;
+    setOcupado(true);
+    try {
       await onExcluir();
+    } finally {
+      setOcupado(false);
     }
   }
 
@@ -255,25 +309,29 @@ const LinhaColunaFiscal: React.FC<{
 
   return (
     <tr
-      className={[
-        alterado ? 'sped-row--alterada' : '',
-        item.relevante_sped ? '' : 'sped-row--desativada',
-      ]
-        .filter(Boolean)
-        .join(' ')}
+      className={joinClasses(
+        alterado && styles['sped-row--alterada'],
+        !item.relevante_sped && styles['sped-row--desativada'],
+      )}
     >
       <td>
-        <label className="sped-switch" title="Enviar este campo para a IA">
-          <input type="checkbox" checked={item.relevante_sped} onChange={onToggle} />
-          <span className="sped-switch-track" aria-hidden="true" />
+        <label className={styles['sped-switch']} title="Enviar este campo para a IA">
+          <input
+            type="checkbox"
+            checked={item.relevante_sped}
+            disabled={ocupado}
+            onChange={onToggle}
+          />
+          <span className={styles['sped-switch-track']} aria-hidden="true" />
         </label>
       </td>
       <td>
-        <span className="sped-campo-nome">{item.coluna}</span>
+        <span className={styles['sped-campo-nome']}>{item.coluna}</span>
         <span
-          className={`sped-campo-parte ${
-            ehCabecalho ? 'sped-campo-parte--mov' : 'sped-campo-parte--itens'
-          }`}
+          className={joinClasses(
+            styles['sped-campo-parte'],
+            ehCabecalho ? styles['sped-campo-parte--mov'] : styles['sped-campo-parte--itens'],
+          )}
         >
           {ehCabecalho ? 'Cabeçalho' : 'Itens'}
         </span>
@@ -281,8 +339,9 @@ const LinhaColunaFiscal: React.FC<{
       <td>
         <input
           type="text"
-          className="sped-input sped-input--inline"
+          className={joinClasses(styles['sped-input'], styles['sped-input--inline'])}
           value={cat}
+          disabled={ocupado}
           placeholder="Ex.: Nota, Imposto"
           aria-label={`Grupo do campo ${item.coluna}`}
           onChange={(e) => setCat(e.target.value)}
@@ -294,8 +353,9 @@ const LinhaColunaFiscal: React.FC<{
       <td>
         <textarea
           rows={2}
-          className="sped-input sped-input--inline"
+          className={joinClasses(styles['sped-input'], styles['sped-input--inline'])}
           value={desc}
+          disabled={ocupado}
           placeholder="Ex.: Chave de acesso da NF-e"
           aria-label={`Descrição do campo ${item.coluna}`}
           onChange={(e) => setDesc(e.target.value)}
@@ -305,16 +365,29 @@ const LinhaColunaFiscal: React.FC<{
         />
       </td>
       <td>
-        <div className="sped-row-acoes">
+        <div className={styles['sped-row-acoes']}>
           <button
             type="button"
-            className={`sped-btn sped-btn-sm ${alterado ? 'sped-btn-primary' : ''}`}
-            disabled={!alterado || salvando}
+            className={joinClasses(
+              styles['sped-btn'],
+              styles['sped-btn-sm'],
+              alterado && styles['sped-btn-primary'],
+            )}
+            disabled={!alterado || ocupado}
             onClick={salvar}
           >
-            {salvando ? 'Salvando...' : 'Salvar'}
+            {ocupado ? 'Salvando...' : 'Salvar'}
           </button>
-          <button type="button" className="sped-btn sped-btn-sm sped-btn-danger" onClick={excluir}>
+          <button
+            type="button"
+            className={joinClasses(
+              styles['sped-btn'],
+              styles['sped-btn-sm'],
+              styles['sped-btn-danger'],
+            )}
+            disabled={ocupado}
+            onClick={excluir}
+          >
             Excluir
           </button>
         </div>

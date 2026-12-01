@@ -1,0 +1,43 @@
+/* mascote3d.css */
+.mascote-palco.mascote-palco-3d {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: auto;
+  padding: 6px;
+  transform: none;
+  transition: none;
+  overflow: visible;
+}
+
+.mascote-palco-3d canvas {
+  display: block;
+  background: transparent !important;
+  transform: translateZ(12px);
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.mascote-palco-3d:hover canvas {
+  transform: translate3d(0, -2px, 20px) scale(1.03);
+}
+
+.mascote-palco-3d ~ .mascote-balao-wrap {
+  --olhar-tx: calc(var(--olhar-x, 0) * 4px);
+  --olhar-ty: calc(var(--olhar-y, 0) * 2px);
+  --olhar-rx: calc(var(--olhar-y, 0) * -4deg);
+  --olhar-ry: calc(var(--olhar-x, 0) * 5deg);
+  transform: perspective(700px)
+    translate3d(var(--olhar-tx), var(--olhar-ty), 22px)
+    rotateX(var(--olhar-rx))
+    rotateY(var(--olhar-ry));
+  transform-style: preserve-3d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascote-palco-3d canvas,
+  .mascote-balao-wrap {
+    transition: none;
+  }
+}

@@ -1,5 +1,5 @@
 import type { AppConfig } from '../../features/links-board/types';
-import './GlobalFooter.css';
+import styles from './GlobalFooter.module.css';
 
 interface GlobalFooterProps {
   config: AppConfig;
@@ -7,19 +7,28 @@ interface GlobalFooterProps {
 }
 
 export function GlobalFooter({ config, erroApi = null }: GlobalFooterProps) {
+  const statusLabel = erroApi ? `Erro na API: ${erroApi}` : 'Backend conectado';
+  const dotClassName = [
+    styles['global-footer__dot'],
+    erroApi ? styles['global-footer__dot--erro'] : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
-    <footer className="global-footer" role="contentinfo">
-      <div className="global-footer__left">
+    <footer className={styles['global-footer']} role="contentinfo">
+      <div className={styles['global-footer__left']}>
         <span
-          className={`global-footer__dot ${erroApi ? 'global-footer__dot--erro' : ''}`}
-          title={erroApi ? erroApi : 'Backend Flask conectado'}
+          className={dotClassName}
+          title={statusLabel}
+          aria-label={statusLabel}
         />
         <span>{config.empresa}</span>
       </div>
 
-      <div className="global-footer__right">
+      <div className={styles['global-footer__right']}>
         <span>{config.nome_sistema}</span>
-        <span className="global-footer__version">{config.versao}</span>
+        <span className={styles['global-footer__version']}>{config.versao}</span>
       </div>
     </footer>
   );

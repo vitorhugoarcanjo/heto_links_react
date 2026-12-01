@@ -165,7 +165,7 @@ echo [OK] Dependencias Python instaladas.
 
 rem ---------------------------------------------------------------
 echo.
-echo [6/7] Instalando dependencias React...
+echo [6/7] Instalando dependencias React e Mascote Desktop...
 pushd "%ROOT%\frontend"
 if errorlevel 1 goto ERROR_FRONTEND
 call npm install
@@ -173,6 +173,11 @@ set "NPM_RC=%ERRORLEVEL%"
 popd
 if not "%NPM_RC%"=="0" goto ERROR_NPM_INSTALL
 echo [OK] Dependencias React instaladas.
+
+if exist "%ROOT%\desktop-mascote\package.json" (
+    call :INSTALL_MASCOTE
+    if errorlevel 1 goto ERROR_NPM_MASCOTE
+)
 
 rem ---------------------------------------------------------------
 echo.
@@ -211,13 +216,21 @@ rem ================================================================
 rem SUBROTINAS
 rem ================================================================
 
+:INSTALL_MASCOTE
+echo Instalando dependencias do Mascote Desktop (Electron)...
+pushd "%ROOT%\desktop-mascote"
+if errorlevel 1 exit /b 1
+call npm install
+set "MASC_RC=%ERRORLEVEL%"
+popd
+if not "%MASC_RC%"=="0" exit /b 1
+echo [OK] Dependencias do Mascote Desktop instaladas.
+exit /b 0
+
 :REFRESH_PATH
-rem Recarrega o PATH (Maquina + Usuario) direto do registro do Windows,
-rem assim programas recem-instalados pelo winget sao enxergados.
 set "NEWPATH="
 for /f "usebackq delims=" %%A in (`powershell -NoProfile -Command "[Environment]::ExpandEnvironmentVariables([Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User'))" 2^>nul`) do set "NEWPATH=%%A"
 if defined NEWPATH set "PATH=%NEWPATH%;%PATH%"
-rem Garantia extra com os caminhos padrao de instalacao
 set "PATH=%PATH%;%ProgramFiles%\Git\cmd;%ProgramFiles%\nodejs;%LocalAppData%\Programs\Python\Launcher"
 exit /b 0
 
@@ -237,21 +250,16 @@ set "NODEOK=1"
 exit /b 0
 
 :FIND_PYTHON
-rem Procura um Python REAL (ignora o atalho falso da Microsoft Store).
 set "PYEXE="
-
-rem 1) python no PATH
 for /f "delims=" %%P in ('where python 2^>nul') do call :TRY_PY "%%P"
 if defined PYEXE exit /b 0
 
-rem 2) Python Launcher (py)
 where py >nul 2>&1
 if not errorlevel 1 (
     for /f "delims=" %%P in ('py -3 -c "import sys; print(sys.executable)" 2^>nul') do call :TRY_PY "%%P"
 )
 if defined PYEXE exit /b 0
 
-rem 3) Pastas padrao de instalacao (usuario e maquina)
 for /d %%D in ("%LocalAppData%\Programs\Python\Python3*") do call :TRY_PY "%%D\python.exe"
 if defined PYEXE exit /b 0
 for /d %%D in ("%ProgramFiles%\Python3*") do call :TRY_PY "%%D\python.exe"
@@ -259,7 +267,6 @@ if defined PYEXE exit /b 0
 exit /b 0
 
 :TRY_PY
-rem %~1 = caminho candidato. Valida que roda e e Python 3.8+.
 if defined PYEXE exit /b 0
 if not exist "%~1" exit /b 0
 echo "%~1" | find /i "WindowsApps" >nul
@@ -270,7 +277,6 @@ set "PYEXE=%~1"
 exit /b 0
 
 :COPY_PROJECT
-rem ROOT nao termina com barra: evita erro de aspas no Robocopy.
 robocopy "%STAGE%" "%ROOT%" /E /R:2 /W:2 /XF "%SELF%"
 if errorlevel 8 exit /b 1
 exit /b 0
@@ -337,6 +343,9 @@ echo [ERRO] Nao foi possivel acessar a pasta frontend.
 goto ERROR
 :ERROR_NPM_INSTALL
 echo [ERRO] npm install falhou no frontend.
+goto ERROR
+:ERROR_NPM_MASCOTE
+echo [ERRO] npm install falhou no desktop-mascote.
 goto ERROR
 
 :ERROR

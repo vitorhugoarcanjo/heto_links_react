@@ -1,0 +1,39 @@
+.board-colunas {
+  padding: 8px 24px 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.board-empty {
+  margin: 24px;
+  padding: 40px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: var(--bg-surface);
+  border: 1px dashed var(--border-subtle);
+  border-radius: var(--radius-lg);
+  color: var(--text-secondary);
+}
+
+@media (max-width: 768px) {
+  .board-colunas {
+    padding: 8px 16px 12px;
+    gap: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .board-colunas {
+    padding: 8px 12px 12px;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+
+  .board-empty {
+    margin: 12px;
+    padding: 28px 16px;
+  }
+}

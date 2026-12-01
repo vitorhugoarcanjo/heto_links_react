@@ -1,3 +1,5 @@
+# sites_hetosoft_react\backend\routes\sped_fiscal\test_txt_corrigido.py
+
 from txt_corrigido import anotar_itens, codificar_txt, montar_txt_corrigido
 
 TXT = "|0000|017|0|\r\n|C100|0|1|A|\r\n|C170|1|X|\r\n|C170|1|X|\r\n|9999|4|\r\n"

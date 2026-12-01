@@ -10,15 +10,34 @@ export const FALLBACK_CONFIG: AppConfig = {
 
 function normalizarUrl(raw: string): string {
   const limpa = raw.trim();
-  if (!limpa) return 'https://';
-  if (/^https?:\/\//i.test(limpa)) return limpa;
+  if (!limpa) return '';
+  if (/^https?:\/\//i.test(limpa) || limpa.startsWith('/')) return limpa;
   return `https://${limpa}`;
+}
+
+function normalizarLinkPayload(payload: LinkPayload): LinkPayload {
+  return {
+    ...payload,
+    titulo: payload.titulo.trim(),
+    url: normalizarUrl(payload.url),
+  };
+}
+
+function normalizarGrupoPayload(payload: GrupoPayload): GrupoPayload {
+  return {
+    ...payload,
+    titulo: payload.titulo.trim().toUpperCase(),
+  };
 }
 
 export const linksApi = {
   async obterConfig(): Promise<AppConfig> {
     try {
-      return await apiRequest<AppConfig>(ENDPOINTS.SETTINGS);
+      const cfg = await apiRequest<Partial<AppConfig>>(ENDPOINTS.SETTINGS);
+      return {
+        ...FALLBACK_CONFIG,
+        ...cfg,
+      };
     } catch {
       return FALLBACK_CONFIG;
     }
@@ -31,14 +50,14 @@ export const linksApi = {
   async criarLink(payload: LinkPayload): Promise<LinkItem> {
     return apiRequest<LinkItem>(ENDPOINTS.LINKS, {
       method: 'POST',
-      body: JSON.stringify({ ...payload, url: normalizarUrl(payload.url) }),
+      body: JSON.stringify(normalizarLinkPayload(payload)),
     });
   },
 
   async editarLink(id: number, payload: LinkPayload): Promise<LinkItem> {
     return apiRequest<LinkItem>(ENDPOINTS.LINK_BY_ID(id), {
       method: 'PUT',
-      body: JSON.stringify({ ...payload, url: normalizarUrl(payload.url) }),
+      body: JSON.stringify(normalizarLinkPayload(payload)),
     });
   },
 
@@ -49,14 +68,14 @@ export const linksApi = {
   async criarGrupo(payload: GrupoPayload): Promise<GrupoLinks> {
     return apiRequest<GrupoLinks>(ENDPOINTS.GRUPOS, {
       method: 'POST',
-      body: JSON.stringify({ ...payload, titulo: payload.titulo.trim().toUpperCase() }),
+      body: JSON.stringify(normalizarGrupoPayload(payload)),
     });
   },
 
   async editarGrupo(id: number, payload: GrupoPayload): Promise<GrupoLinks> {
     return apiRequest<GrupoLinks>(ENDPOINTS.GRUPO_BY_ID(id), {
       method: 'PUT',
-      body: JSON.stringify({ ...payload, titulo: payload.titulo.trim().toUpperCase() }),
+      body: JSON.stringify(normalizarGrupoPayload(payload)),
     });
   },
 

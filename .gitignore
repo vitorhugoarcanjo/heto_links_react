@@ -8,13 +8,14 @@ backend/instance/
 *.db
 .env
 
-# Node / Frontend
-frontend/node_modules/
+# Node / Frontend / Mascote Electron
+**/node_modules/
 frontend/dist/
 frontend/.env
+desktop-mascote/mascote-window-state.json
 
 # Windows / Editor
 .vscode/
 .idea/
 Thumbs.db
-'@ | Out-File -FilePath .\.gitignore -Encoding utf8
+'@ | Out-File -FilePath .\.gitignore -Encoding ascii

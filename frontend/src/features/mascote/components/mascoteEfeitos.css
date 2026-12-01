@@ -1,0 +1,334 @@
+/* ================================================================== */
+/* Camada de efeitos (partículas) por cima do boneco. Não captura mouse. */
+/* ================================================================== */
+.mascote-efeitos {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 3;
+}
+
+.mascote-efeitos-humor {
+  display: contents;
+}
+
+.mascote-fx,
+.mascote-fx-rajada {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  font-size: calc(16px * var(--s, 1));
+  line-height: 1;
+  user-select: none;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation-delay: var(--d, 0s);
+}
+
+/* ---------- Feliz: corações subindo ---------- */
+.mascote-fx-subir {
+  opacity: 0;
+  animation: mascote-fx-subir 2.4s ease-out infinite;
+  animation-delay: var(--d, 0s);
+}
+
+@keyframes mascote-fx-subir {
+  0% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--x, 0px) * 0.4), 10px) scale(0.3) rotate(0deg);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--x, 0px)), var(--y, -48px)) scale(var(--s, 1)) rotate(var(--r, 12deg));
+  }
+}
+
+/* ---------- Animado: confete ---------- */
+.mascote-fx-confete {
+  width: 6px;
+  height: 10px;
+  margin-left: -3px;
+  border-radius: 1.5px;
+  background: var(--cor, #38bdf8);
+  opacity: 0;
+  animation: mascote-fx-confete 1.5s ease-out infinite;
+  animation-delay: var(--d, 0s);
+}
+
+@keyframes mascote-fx-confete {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(calc(var(--x, 0px) * 0.6), var(--y, -24px)) rotate(calc(var(--r, 180deg) * 0.4));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--x, 0px), calc(var(--y, -24px) + 120px)) rotate(var(--r, 360deg));
+  }
+}
+
+/* ---------- Doidão: faíscas piscando ---------- */
+.mascote-fx-faisca {
+  opacity: 0;
+  animation: mascote-fx-faisca 0.9s ease-out infinite;
+  animation-delay: var(--d, 0s);
+}
+
+@keyframes mascote-fx-faisca {
+  0%, 55%, 100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--x, 0px)), calc(-50% + var(--y, 0px))) scale(0.4) rotate(var(--r, 0deg));
+  }
+  10% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--x, 0px)), calc(-50% + var(--y, 0px))) scale(1.5) rotate(var(--r, 0deg));
+  }
+  35% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--x, 0px)), calc(-50% + var(--y, 0px))) scale(0.9) rotate(var(--r, 0deg));
+  }
+}
+
+/* ---------- Bravo: vapor saindo das orelhas ---------- */
+.mascote-fx-vapor {
+  opacity: 0;
+  animation: mascote-fx-vapor 1.3s ease-out infinite;
+  animation-delay: var(--d, 0s);
+}
+
+@keyframes mascote-fx-vapor {
+  0% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--x, 0px)), -10px) scale(0.5);
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--x, 0px) * 1.3), var(--y, -38px)) scale(1.6);
+  }
+}
+
+/* ---------- Triste: nuvenzinha de chuva ---------- */
+.mascote-fx-nuvem {
+  position: absolute;
+  left: 50%;
+  top: -10px;
+  width: 50px;
+  height: 16px;
+  margin-left: -25px;
+  border-radius: 12px;
+  background: #94a3b8;
+  animation: mascote-fx-nuvem 2s ease-in-out infinite alternate;
+}
+
+.mascote-fx-nuvem::before,
+.mascote-fx-nuvem::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  background: #94a3b8;
+}
+
+.mascote-fx-nuvem::before {
+  width: 20px;
+  height: 20px;
+  left: 6px;
+  top: -10px;
+}
+
+.mascote-fx-nuvem::after {
+  width: 26px;
+  height: 26px;
+  left: 20px;
+  top: -14px;
+}
+
+@keyframes mascote-fx-nuvem {
+  from { transform: translateX(-3px); }
+  to { transform: translateX(3px); }
+}
+
+.mascote-fx-gota {
+  top: 4px;
+  opacity: 0;
+  animation: mascote-fx-gota 1.1s ease-in infinite;
+  animation-delay: var(--d, 0s);
+}
+
+@keyframes mascote-fx-gota {
+  0% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--x, 0px)), 0);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--x, 0px)), 38px);
+  }
+}
+
+/* ---------- Tonto / Zonzo: estrelinhas em órbita ---------- */
+.mascote-fx-orbita {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  font-size: 16px;
+  line-height: 1;
+  will-change: transform;
+  animation: mascote-fx-orbita-x 1.2s ease-in-out infinite alternate;
+  animation-delay: var(--d, 0s);
+}
+
+.mascote-fx-orbita-y {
+  display: block;
+  will-change: transform;
+  animation: mascote-fx-orbita-y 1.2s ease-in-out infinite alternate;
+  animation-delay: calc(var(--d, 0s) - 0.6s);
+}
+
+@keyframes mascote-fx-orbita-x {
+  from { transform: translateX(-38px); }
+  to { transform: translateX(38px); }
+}
+
+@keyframes mascote-fx-orbita-y {
+  from { transform: translateY(-9px); }
+  to { transform: translateY(9px); }
+}
+
+/* ---------- Surpreso / Susto: onda de choque + gotas de suor ---------- */
+.mascote-fx-anel {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 60px;
+  height: 60px;
+  margin: -30px 0 0 -30px;
+  border: 3px solid #fde047;
+  border-radius: 50%;
+  will-change: transform, opacity;
+  animation: mascote-fx-anel 0.55s ease-out forwards;
+}
+
+@keyframes mascote-fx-anel {
+  0% {
+    opacity: 1;
+    transform: scale(0.3);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+.mascote-fx-voar {
+  opacity: 0;
+  animation: mascote-fx-voar 0.9s ease-out forwards;
+  animation-delay: var(--d, 0s);
+}
+
+@keyframes mascote-fx-voar {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--x, 0px)), calc(-50% + var(--y, -20px) + 24px)) rotate(var(--r, 25deg));
+  }
+}
+
+/* ---------- Pensando: lâmpada da ideia ---------- */
+.mascote-fx-lampada {
+  position: absolute;
+  right: -2px;
+  top: -12px;
+  font-size: 24px;
+  line-height: 1;
+  opacity: 0;
+  transform-origin: center bottom;
+  will-change: transform, opacity;
+  animation: mascote-fx-lampada 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 1.5s forwards;
+}
+
+@keyframes mascote-fx-lampada {
+  0% {
+    opacity: 0;
+    transform: scale(0) rotate(-25deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+    filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.9));
+  }
+}
+
+/* ---------- Dormindo: bolha de meleca ---------- */
+.mascote-fx-bolha {
+  position: absolute;
+  left: 8%;
+  top: 54%;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid rgba(186, 230, 253, 0.85);
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.9), rgba(186, 230, 253, 0.4));
+  transform-origin: right center;
+  will-change: transform, opacity;
+  animation: mascote-fx-bolha 3.4s ease-in-out infinite;
+}
+
+@keyframes mascote-fx-bolha {
+  0% { transform: scale(0.3); opacity: 1; }
+  70% { transform: scale(1.7); opacity: 1; }
+  80% { transform: scale(2); opacity: 0; }
+  100% { transform: scale(0.3); opacity: 0; }
+}
+
+/* ---------- Rajada (explosão ao clicar/carinho) ---------- */
+.mascote-fx-rajada {
+  animation: mascote-fx-rajada 0.9s cubic-bezier(0.15, 0.8, 0.3, 1) forwards;
+}
+
+.mascote-fx-rajada-confete {
+  width: 6px;
+  height: 10px;
+  border-radius: 1.5px;
+  background: var(--cor, #facc15);
+  font-size: 0;
+}
+
+@keyframes mascote-fx-rajada {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.2) rotate(0deg);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--x, 0px)), calc(-50% + var(--y, -30px))) scale(1) rotate(var(--r, 180deg));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascote-efeitos * {
+    animation: none !important;
+    opacity: 0;
+  }
+}

@@ -6,13 +6,14 @@ title Hetosoft - Inicializador
 set "RAIZ=%~dp0"
 if "%RAIZ:~-1%"=="\" set "RAIZ=%RAIZ:~0,-1%"
 set "PYTHON=%RAIZ%\backend\venv\Scripts\python.exe"
-set "URL_FRONTEND=http://localhost:5173/"
+set "URL_FRONTEND=http://127.0.0.1:5173/"
+set "MASCOTE_URL=http://127.0.0.1:5173/?mascote=1"
 set "PYTHONPATH=%RAIZ%"
 
- echo ================================================================
- echo       HETOSOFT - CENTRAL DE LINKS
- echo ================================================================
- echo.
+echo ================================================================
+echo       HETOSOFT - CENTRAL DE LINKS
+echo ================================================================
+echo.
 
 if not exist "%PYTHON%" (
     echo [ERRO] Python do ambiente virtual nao encontrado:
@@ -55,8 +56,7 @@ if not exist "%RAIZ%\backend\instance\meus_links.db" if exist "%RAIZ%\backend\sc
     echo.
 )
 
-echo [1/2] Iniciando Backend Flask...
-rem O PYTHONPATH e herdado pela janela filha; aspas corretas para caminhos com espacos.
+echo [1/3] Iniciando Backend Flask...
 start "Hetosoft - Backend" /D "%RAIZ%" cmd.exe /k ""%PYTHON%" -m backend.app"
 
 echo Aguardando o Backend responder na porta 5000...
@@ -70,7 +70,7 @@ if errorlevel 1 (
 )
 
 echo.
-echo [2/2] Iniciando Frontend React/Vite...
+echo [2/3] Iniciando Frontend React/Vite...
 start "Hetosoft - Frontend" /D "%RAIZ%\frontend" cmd.exe /k "npm run dev -- --host 127.0.0.1 --strictPort"
 
 echo Aguardando o Frontend ficar disponivel...
@@ -81,6 +81,20 @@ if errorlevel 1 (
     echo Confira a janela "Hetosoft - Frontend" para ver o erro do Vite.
     pause
     exit /b 1
+)
+
+echo.
+echo [3/3] Iniciando Mascote Desktop...
+if exist "%RAIZ%\desktop-mascote\package.json" (
+    if not exist "%RAIZ%\desktop-mascote\node_modules\electron\dist\electron.exe" (
+        echo Baixando binario do Electron...
+        pushd "%RAIZ%\desktop-mascote"
+        node node_modules\electron\install.js
+        popd
+    )
+    start "Mascote Desktop" /D "%RAIZ%\desktop-mascote" cmd.exe /k "set \"MASCOTE_URL=%MASCOTE_URL%\" && npx electron ."
+) else (
+    echo [AVISO] Pasta desktop-mascote nao encontrada; seguindo sem a janela desktop.
 )
 
 start "" "%URL_FRONTEND%"

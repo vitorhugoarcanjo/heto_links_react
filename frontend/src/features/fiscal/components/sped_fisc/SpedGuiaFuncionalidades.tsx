@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import styles from '../../pages/SpedFiscalPage.module.css';
 
 interface TopicoGuia {
   titulo: string;
@@ -14,10 +15,10 @@ const TOPICOS_GUIA: TopicoGuia[] = [
       'Recebe o .txt e os erros do PVA (ou faz varredura se você deixar os erros em branco). Com o filtro de Registro/Chave/ID, foca na nota ou linha problemática.',
   },
   {
-    titulo: '2. Resultado do Diagnóstico e .txt Sugerido',
+    titulo: '2. Resultado do Diagnóstico e .txt Corrigido',
     quandoUsar: 'Logo após clicar em "Analisar SPED com IA".',
     oQueFaz:
-      'Explica o problema, indica onde olhar na nota/sistema e nos campos de Cabeçalho ou Itens, e gera um trecho sugerido com botão de copiar para conferir antes de aplicar no PVA.',
+      'Explica o problema, indica onde olhar na nota e nos campos de Cabeçalho ou Itens, permite editar a linha sugerida e baixar um novo .txt com as correções marcadas para testar no PVA.',
   },
   {
     titulo: '3. Dicionário de Campos (SQLite)',
@@ -33,34 +34,43 @@ const TOPICOS_GUIA: TopicoGuia[] = [
   },
 ];
 
+function joinClasses(...classes: Array<string | false | null | undefined>): string {
+  return classes.filter(Boolean).join(' ');
+}
+
 export const SpedGuiaFuncionalidades: React.FC = () => {
   const [aberto, setAberto] = useState(false);
 
   return (
-    <div className="sped-card sped-guia-card">
-      <div className="sped-section-title">
+    <div className={joinClasses(styles['sped-card'], styles['sped-guia-card'])}>
+      <div className={styles['sped-section-title']}>
         <div>
           <h3>Como este módulo funciona (Guia Rápido)</h3>
-          <p className="sped-hint">
+          <p className={styles['sped-hint']}>
             Resumo direto de cada bloco da tela para consulta rápida ou apresentação para a equipe.
           </p>
         </div>
-        <button type="button" className="sped-btn" onClick={() => setAberto((v) => !v)}>
+        <button
+          type="button"
+          className={styles['sped-btn']}
+          aria-expanded={aberto}
+          onClick={() => setAberto((v) => !v)}
+        >
           {aberto ? 'Esconder guia' : 'Ver como funciona'}
         </button>
       </div>
 
       {aberto && (
-        <div className="sped-guia-grid">
+        <div className={styles['sped-guia-grid']}>
           {TOPICOS_GUIA.map((topico) => (
-            <div key={topico.titulo} className="sped-guia-item">
+            <div key={topico.titulo} className={styles['sped-guia-item']}>
               <strong>{topico.titulo}</strong>
-              <p className="sped-resultado-texto">
-                <span className="sped-mini-label">Quando usar:</span>
+              <p className={styles['sped-resultado-texto']}>
+                <span className={styles['sped-mini-label']}>Quando usar:</span>
                 {topico.quandoUsar}
               </p>
-              <p className="sped-resultado-texto">
-                <span className="sped-mini-label">O que faz:</span>
+              <p className={styles['sped-resultado-texto']}>
+                <span className={styles['sped-mini-label']}>O que faz:</span>
                 {topico.oQueFaz}
               </p>
             </div>

@@ -1,11 +1,15 @@
 import type { ModoVisualizacao } from '../types';
-import './TopBarFiltro.css';
+import styles from './TopBarFiltro.module.css';
 
 interface TopBarFiltroProps {
   busca: string;
   onBuscaChange: (valor: string) => void;
   modoVisualizacao: ModoVisualizacao;
   onModoChange: (modo: ModoVisualizacao) => void;
+}
+
+function joinClasses(...classes: Array<string | false | null | undefined>): string {
+  return classes.filter(Boolean).join(' ');
 }
 
 export function TopBarFiltro({
@@ -15,26 +19,27 @@ export function TopBarFiltro({
   onModoChange,
 }: TopBarFiltroProps) {
   return (
-    <header className="topbar-links">
-      <div className="topbar-links__heading">
+    <header className={styles['topbar-links']}>
+      <div className={styles['topbar-links__heading']}>
         <h1>Links e Portais</h1>
         <p>Acesso rápido por grupos ou tabela direta</p>
       </div>
 
-      <div className="topbar-links__controls">
-        <div className="search-box">
-          <span className="search-box__icon">⌕</span>
+      <div className={styles['topbar-links__controls']}>
+        <div className={styles['search-box']}>
+          <span className={styles['search-box__icon']} aria-hidden="true">⌕</span>
           <input
             type="text"
-            className="search-box__input"
+            className={styles['search-box__input']}
             placeholder="Buscar link, grupo ou URL..."
+            aria-label="Buscar link, grupo ou URL"
             value={busca}
             onChange={(e) => onBuscaChange(e.target.value)}
           />
           {busca && (
             <button
               type="button"
-              className="search-box__clear"
+              className={styles['search-box__clear']}
               onClick={() => onBuscaChange('')}
               aria-label="Limpar busca"
             >
@@ -43,17 +48,25 @@ export function TopBarFiltro({
           )}
         </div>
 
-        <div className="view-switcher" role="group" aria-label="Modo de visualização">
+        <div className={styles['view-switcher']} role="group" aria-label="Modo de visualização">
           <button
             type="button"
-            className={`view-switcher__btn ${modoVisualizacao === 'colunas' ? 'view-switcher__btn--active' : ''}`}
+            aria-pressed={modoVisualizacao === 'colunas'}
+            className={joinClasses(
+              styles['view-switcher__btn'],
+              modoVisualizacao === 'colunas' && styles['view-switcher__btn--active'],
+            )}
             onClick={() => onModoChange('colunas')}
           >
             Colunas
           </button>
           <button
             type="button"
-            className={`view-switcher__btn ${modoVisualizacao === 'tabela' ? 'view-switcher__btn--active' : ''}`}
+            aria-pressed={modoVisualizacao === 'tabela'}
+            className={joinClasses(
+              styles['view-switcher__btn'],
+              modoVisualizacao === 'tabela' && styles['view-switcher__btn--active'],
+            )}
             onClick={() => onModoChange('tabela')}
           >
             Tabela

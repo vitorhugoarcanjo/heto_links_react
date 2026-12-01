@@ -1,3 +1,4 @@
+# sites_hetosoft_react\backend\routes\sped_fiscal\routes.py
 """Endpoints REST para Diagnóstico e Colunas do SPED Fiscal (/api/sped_fiscal)."""
 
 from flask import Blueprint, Response, jsonify, request

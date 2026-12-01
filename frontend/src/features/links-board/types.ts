@@ -28,7 +28,7 @@ export interface LinkPayload {
   grupo_id: number;
   titulo: string;
   url: string;
-  descricao?: string;
+  descricao?: string | null;
   ordem?: number;
   abrir_nova_aba: boolean;
 }

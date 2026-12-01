@@ -1,6 +1,6 @@
 import type { GrupoLinks, LinkItem } from '../types';
 import { ColunaGrupo } from './ColunaGrupo';
-import './BoardColunas.css';
+import styles from './BoardColunas.module.css';
 
 interface BoardColunasProps {
   grupos: GrupoLinks[];
@@ -21,14 +21,14 @@ export function BoardColunas({
 }: BoardColunasProps) {
   if (grupos.length === 0) {
     return (
-      <div className="board-empty">
+      <div className={styles['board-empty']}>
         Nenhum grupo ou link encontrado para o filtro atual.
       </div>
     );
   }
 
   return (
-    <section className="board-colunas" aria-label="Grupos de links">
+    <section className={styles['board-colunas']} aria-label="Grupos de links">
       {grupos.map((grupo) => (
         <ColunaGrupo
           key={grupo.id}

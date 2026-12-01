@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { LoadingModal } from '../../../components/ui/LoadingModal/LoadingModal';
+import { useToast } from '../../../hooks/useToast';
 import { BoardColunas } from '../components/BoardColunas';
 import { LinksFooter } from '../components/LinksFooter';
 import { ModalGrupo } from '../components/ModalGrupo';
@@ -7,13 +9,20 @@ import { TabelaLinks } from '../components/TabelaLinks';
 import { TopBarFiltro } from '../components/TopBarFiltro';
 import { useLinksBoard } from '../hooks';
 import type { GrupoLinks, LinkItem } from '../types';
-import './LinksBoardPage.css';
+import styles from './LinksBoardPage.module.css';
 
 interface LinksBoardPageProps {
   boardState?: ReturnType<typeof useLinksBoard>;
 }
 
+const ETAPAS_CARREGAMENTO_LINKS = [
+  'Buscando grupos e links salvos...',
+  'Organizando colunas e visualização...',
+  'Preparando painel de links...',
+];
+
 export function LinksBoardPage({ boardState }: LinksBoardPageProps) {
+  const { toastError } = useToast();
   const hookState = useLinksBoard();
   const state = boardState ?? hookState;
 
@@ -30,7 +39,6 @@ export function LinksBoardPage({ boardState }: LinksBoardPageProps) {
     setModoEdicao,
     totalLinksVisiveis = 0,
     totalLinksGeral = 0,
-    recarregar,
     salvarLink,
     excluirLink,
     salvarGrupo,
@@ -42,6 +50,12 @@ export function LinksBoardPage({ boardState }: LinksBoardPageProps) {
 
   const [modalGrupoAberto, setModalGrupoAberto] = useState(false);
   const [grupoEmEdicao, setGrupoEmEdicao] = useState<GrupoLinks | null>(null);
+
+  useEffect(() => {
+    if (erroApi) {
+      toastError(erroApi);
+    }
+  }, [erroApi, toastError]);
 
   const abrirNovoLink = () => {
     setLinkEmEdicao(null);
@@ -74,7 +88,14 @@ export function LinksBoardPage({ boardState }: LinksBoardPageProps) {
   };
 
   return (
-    <main className="links-page">
+    <main className={styles['links-page']}>
+      <LoadingModal
+        aberto={loading}
+        titulo="Carregando painel de links"
+        etapas={ETAPAS_CARREGAMENTO_LINKS}
+        detalhes={[`${grupos.length} grupo(s)`, `${totalLinksGeral} link(s)`]}
+      />
+
       <TopBarFiltro
         busca={busca}
         onBuscaChange={setBusca}
@@ -82,18 +103,7 @@ export function LinksBoardPage({ boardState }: LinksBoardPageProps) {
         onModoChange={setModoVisualizacao}
       />
 
-      {erroApi && (
-        <div className="links-page__feedback">
-          <span>{erroApi}</span>
-          <button type="button" className="btn-secondary" onClick={() => recarregar(false)}>
-            Tentar novamente
-          </button>
-        </div>
-      )}
-
-      {loading ? (
-        <div className="links-page__loading">Carregando grupos e links...</div>
-      ) : modoVisualizacao === 'colunas' ? (
+      {modoVisualizacao === 'colunas' ? (
         <BoardColunas
           grupos={gruposFiltrados}
           modoEdicao={modoEdicao}

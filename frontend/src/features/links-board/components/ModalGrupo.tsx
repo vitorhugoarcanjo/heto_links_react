@@ -1,7 +1,7 @@
-import { type FormEvent, useEffect, useState } from 'react';
-import { Modal } from '../../../components/ui/Modal';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { Modal } from '../../../components/ui/Modal/Modal';
 import type { GrupoLinks, GrupoPayload } from '../types';
-import './ModalForm.css';
+import styles from './ModalForm.module.css';
 
 interface ModalGrupoProps {
   aberto: boolean;
@@ -10,34 +10,50 @@ interface ModalGrupoProps {
   onSalvar: (payload: GrupoPayload, grupoId?: number) => Promise<void>;
 }
 
+const COR_PADRAO_GRUPO = '#38bdf8';
+
 export function ModalGrupo({
   aberto,
   grupoEmEdicao,
   onFechar,
   onSalvar,
 }: ModalGrupoProps) {
+  const mountedRef = useRef(true);
   const [titulo, setTitulo] = useState('');
-  const [corTopo, setCorTopo] = useState('#38bdf8');
+  const [corTopo, setCorTopo] = useState(COR_PADRAO_GRUPO);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!aberto) return;
     setErro(null);
     if (grupoEmEdicao) {
       setTitulo(grupoEmEdicao.titulo);
-      setCorTopo(grupoEmEdicao.cor_topo || '#38bdf8');
+      setCorTopo(grupoEmEdicao.cor_topo || COR_PADRAO_GRUPO);
     } else {
       setTitulo('');
-      setCorTopo('#38bdf8');
+      setCorTopo(COR_PADRAO_GRUPO);
     }
   }, [aberto, grupoEmEdicao]);
+
+  const handleFecharSeguro = () => {
+    if (salvando) return;
+    onFechar();
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setErro(null);
 
-    if (!titulo.trim()) {
+    const tituloLimpo = titulo.trim();
+    if (!tituloLimpo) {
       setErro('Informe o nome do grupo.');
       return;
     }
@@ -45,14 +61,22 @@ export function ModalGrupo({
     setSalvando(true);
     try {
       await onSalvar(
-        { titulo: titulo.trim(), cor_topo: corTopo },
-        grupoEmEdicao?.id
+        {
+          titulo: tituloLimpo,
+          cor_topo: corTopo,
+          ...(grupoEmEdicao ? { ordem: grupoEmEdicao.ordem } : {}),
+        },
+        grupoEmEdicao?.id,
       );
+      if (!mountedRef.current) return;
       onFechar();
     } catch (err) {
+      if (!mountedRef.current) return;
       setErro(err instanceof Error ? err.message : 'Erro ao salvar grupo.');
     } finally {
-      setSalvando(false);
+      if (mountedRef.current) {
+        setSalvando(false);
+      }
     }
   };
 
@@ -60,45 +84,50 @@ export function ModalGrupo({
     <Modal
       aberto={aberto}
       titulo={grupoEmEdicao ? 'Editar Grupo' : 'Novo Grupo'}
-      onFechar={onFechar}
+      onFechar={handleFecharSeguro}
     >
-      <form className="modal-form" onSubmit={handleSubmit}>
-        <div className="form-group">
+      <form className={styles['modal-form']} onSubmit={handleSubmit}>
+        <div className={styles['form-group']}>
           <label htmlFor="grupo-titulo">Nome do Grupo</label>
           <input
             id="grupo-titulo"
             type="text"
-            className="form-control"
+            className={styles['form-control']}
             placeholder="Ex.: PORTAIS PREFEITURA"
             value={titulo}
+            disabled={salvando}
             onChange={(e) => setTitulo(e.target.value)}
             autoFocus
           />
         </div>
 
-        <div className="form-group">
+        <div className={styles['form-group']}>
           <label htmlFor="grupo-cor">Cor de destaque da coluna</label>
-          <div className="form-color-row">
+          <div className={styles['form-color-row']}>
             <input
               id="grupo-cor"
               type="color"
-              className="form-color-input"
+              className={styles['form-color-input']}
               value={corTopo}
+              disabled={salvando}
               onChange={(e) => setCorTopo(e.target.value)}
             />
-            <span style={{ color: 'var(--text-secondary)', fontSize: 12.5 }}>
-              {corTopo.toUpperCase()}
-            </span>
+            <span className={styles['form-color-hex']}>{corTopo.toUpperCase()}</span>
           </div>
         </div>
 
-        {erro && <div className="form-error">{erro}</div>}
+        {erro && <div className={styles['form-error']}>{erro}</div>}
 
-        <div className="modal-form__footer">
-          <button type="button" className="btn-secondary" onClick={onFechar}>
+        <div className={styles['modal-form__footer']}>
+          <button
+            type="button"
+            className={styles['btn-secondary']}
+            disabled={salvando}
+            onClick={handleFecharSeguro}
+          >
             Cancelar
           </button>
-          <button type="submit" className="btn-submit" disabled={salvando}>
+          <button type="submit" className={styles['btn-submit']} disabled={salvando}>
             {salvando ? 'Salvando...' : 'Salvar'}
           </button>
         </div>

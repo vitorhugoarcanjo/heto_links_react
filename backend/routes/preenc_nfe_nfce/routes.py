@@ -17,6 +17,7 @@ def gerar_sequencia_docx():
             mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         )
     except FileNotFoundError as exc:
-        return jsonify({"erro": str(exc)}), 404
+        return jsonify({"success": False, "message": str(exc), "erro": str(exc)}), 404
     except Exception as exc:
-        return jsonify({"erro": f"Falha ao gerar documento Word: {exc}"}), 500
+        msg = f"Falha ao gerar documento Word: {exc}"
+        return jsonify({"success": False, "message": msg, "erro": msg}), 500
