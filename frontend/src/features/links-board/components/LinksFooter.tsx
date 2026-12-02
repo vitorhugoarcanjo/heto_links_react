@@ -10,10 +10,6 @@ interface LinksFooterProps {
   onNovoLink: () => void;
 }
 
-function joinClasses(...classes: Array<string | false | null | undefined>): string {
-  return classes.filter(Boolean).join(' ');
-}
-
 export function LinksFooter({
   totalGrupos,
   totalLinksVisiveis,
@@ -24,36 +20,19 @@ export function LinksFooter({
   onNovoLink,
 }: LinksFooterProps) {
   return (
-    <footer className={styles['links-page-footer']}>
-      <div className={styles['links-page-footer__stats']}>
-        <span className={styles['links-page-footer__stat']}>
-          Grupos: <strong>{totalGrupos}</strong>
-        </span>
-        <span className={styles['links-page-footer__sep']} aria-hidden="true">
-          •
-        </span>
-        <span className={styles['links-page-footer__stat']}>
-          Links: <strong>{totalLinksVisiveis}</strong>
-          {totalLinksVisiveis !== totalLinksGeral ? ` / ${totalLinksGeral}` : ''}
-        </span>
-      </div>
-
-      <div className={styles['links-page-footer__actions']}>
+    <footer className={styles['links-footer']}>
+      <div className={styles['links-footer-acoes']}>
         <button
           type="button"
-          aria-pressed={modoEdicao}
-          className={joinClasses(
-            styles['btn-secondary'],
-            modoEdicao && styles['btn-secondary--active'],
-          )}
-          onClick={onToggleEdicao}
+          className={`${styles['links-footer-btn']} ${styles['links-footer-btn--primary']}`}
+          onClick={onNovoLink}
         >
-          {modoEdicao ? '✓ Concluir Edição' : '✎ Editar'}
+          + Novo Link
         </button>
 
         <button
           type="button"
-          className={styles['btn-secondary']}
+          className={styles['links-footer-btn']}
           onClick={onNovoGrupo}
         >
           + Grupo
@@ -61,11 +40,22 @@ export function LinksFooter({
 
         <button
           type="button"
-          className={styles['btn-primary-novo']}
-          onClick={onNovoLink}
+          className={`${styles['links-footer-btn']} ${modoEdicao ? styles['links-footer-btn--active'] : ''}`}
+          onClick={onToggleEdicao}
         >
-          + Novo Link
+          {modoEdicao ? 'Concluir edição' : 'Editar'}
         </button>
+      </div>
+
+      <div className={styles['links-footer-resumo']}>
+        <span>
+          Grupos: <strong>{totalGrupos}</strong>
+        </span>
+        <span className={styles['links-footer-sep']}>·</span>
+        <span>
+          Links: <strong>{totalLinksVisiveis}</strong>
+          {totalLinksVisiveis !== totalLinksGeral ? ` / ${totalLinksGeral}` : ''}
+        </span>
       </div>
     </footer>
   );

@@ -1,7 +1,7 @@
 .global-footer {
   position: fixed;
   bottom: 0;
-  left: var(--sidebar-width, 0px);
+  left: var(--current-sidebar-width, var(--sidebar-width, 224px));
   right: 0;
   height: var(--global-footer-height, 36px);
   background: var(--bg-footer, #060a12);
@@ -15,7 +15,7 @@
   line-height: 1.2;
   color: var(--text-muted);
   z-index: 50;
-  transition: left 0.2s ease, padding 0.2s ease;
+  transition: left var(--transition-smooth, 0.23s ease), padding var(--transition-smooth, 0.23s ease);
 }
 
 .global-footer__left {

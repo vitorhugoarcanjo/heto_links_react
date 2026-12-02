@@ -5,6 +5,8 @@ import type { AppConfig } from './features/links-board/types';
 import { LinksBoardPage } from './features/links-board/pages/LinksBoardPage';
 import { PreenchimentoNfeNfcePage } from './features/fiscal/pages/PreenchimentoNfeNfcePage';
 import { SpedFiscalPage } from './features/fiscal/pages/SpedFiscalPage';
+import { MonitoramentoFiscalPage } from './features/fiscal/pages/MonitoramentoFiscalPage';
+import { useMonitoramentoFiscal } from './features/fiscal/hooks/monitoramentoFiscal/hooks';
 import { MascoteWidget } from './features/mascote';
 import type { RotaMenu } from './types/navigation';
 
@@ -14,6 +16,7 @@ const ROTAS_VALIDAS: RotaMenu[] = [
   'sped_fiscal',
   'sped_contribuicoes',
   'preenchimento_nfe_nfce',
+  'monitoramento_fiscal',
   'clientes',
 ];
 
@@ -49,6 +52,12 @@ export function App() {
   const [rotaAtiva, setRotaAtiva] = useState<RotaMenu>(lerRotaSalva);
   const [config, setConfig] = useState<AppConfig>(CONFIG_PADRAO);
   const [erroApi, setErroApi] = useState<string | null>(null);
+
+  // Polling global ativo apenas na janela principal para evitar alertas duplicados no Electron
+  useMonitoramentoFiscal({
+    pollingAtivo: !modoJanelaMascote,
+    alertarMascote: !modoJanelaMascote,
+  });
 
   useEffect(() => {
     if (!modoJanelaMascote) return;
@@ -135,6 +144,7 @@ export function App() {
         {rotaAtiva === 'links' && <LinksBoardPage />}
         {rotaAtiva === 'sped_fiscal' && <SpedFiscalPage />}
         {rotaAtiva === 'preenchimento_nfe_nfce' && <PreenchimentoNfeNfcePage />}
+        {rotaAtiva === 'monitoramento_fiscal' && <MonitoramentoFiscalPage />}
         {rotaAtiva === 'sped_contribuicoes' && (
           <section className="sped-page">
             <div className="sped-card">

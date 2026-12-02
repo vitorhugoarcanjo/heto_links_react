@@ -159,14 +159,21 @@ export const ListaAgrupadaCard: React.FC<ListaAgrupadaCardProps> = ({
                         <span>·</span>
                         <span>Série</span>
                         <code>{grupo.serie}</code>
+                        {grupo.inutilizada && (
+                          <>
+                            <span>·</span>
+                            <span className={styles['nfe-badge']}>INUTILIZADA</span>
+                          </>
+                        )}
                       </div>
                       <div className={styles['nfe-linha-meta']}>
                         <span>
-                          Emissão: <strong>{grupo.mesAnoEmissao || '—'}</strong>
+                          Emissão: <strong>{grupo.inutilizada ? '—' : grupo.mesAnoEmissao || '—'}</strong>
                         </span>
                         <span>·</span>
                         <span>
-                          Protocolo: <strong>{grupo.mesAnoProtocolo || '—'}</strong>
+                          Protocolo:{' '}
+                          <strong>{grupo.inutilizada ? '—' : grupo.mesAnoProtocolo || '—'}</strong>
                         </span>
                       </div>
                     </div>

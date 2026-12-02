@@ -48,6 +48,7 @@ export const PreenchimentoNfeNfcePage: React.FC<PreenchimentoNfeNfcePageProps> =
   const [serie, setSerie] = useState('');
   const [mesAnoEmissao, setMesAnoEmissao] = useState('');
   const [mesAnoProtocolo, setMesAnoProtocolo] = useState('');
+  const [inutilizada, setInutilizada] = useState(false);
   const [numerosTexto, setNumerosTexto] = useState('');
 
   const [registros, setRegistros] = useState<RegistroDocItem[]>([]);
@@ -89,10 +90,19 @@ export const PreenchimentoNfeNfcePage: React.FC<PreenchimentoNfeNfcePageProps> =
     [modeloDocumento, registros.length, linhasAgrupadas.length],
   );
 
+  function handleToggleInutilizada(marcada: boolean) {
+    setInutilizada(marcada);
+    if (marcada) {
+      setMesAnoEmissao('');
+      setMesAnoProtocolo('');
+    }
+  }
+
   function limparCamposLancamento() {
     setSerie('');
     setMesAnoEmissao('');
     setMesAnoProtocolo('');
+    setInutilizada(false);
     setNumerosTexto('');
 
     window.requestAnimationFrame(() => {
@@ -104,8 +114,8 @@ export const PreenchimentoNfeNfcePage: React.FC<PreenchimentoNfeNfcePageProps> =
     e.preventDefault();
 
     const serieLimpa = serie.trim();
-    const emissaoLimpa = mesAnoEmissao.trim();
-    const protocoloLimpa = mesAnoProtocolo.trim();
+    const emissaoLimpa = inutilizada ? '' : mesAnoEmissao.trim();
+    const protocoloLimpa = inutilizada ? '' : mesAnoProtocolo.trim();
     const candidatos = parsearNumerosDocumento(numerosTexto);
 
     if (!serieLimpa) {
@@ -117,12 +127,17 @@ export const PreenchimentoNfeNfcePage: React.FC<PreenchimentoNfeNfcePageProps> =
       return;
     }
 
-    const chaveAlvo = normalizarChaveGrupo(serieLimpa, emissaoLimpa, protocoloLimpa);
+    const chaveAlvo = normalizarChaveGrupo(serieLimpa, emissaoLimpa, protocoloLimpa, inutilizada);
     const jaExistentes = new Set(
       registros
         .filter(
           (r) =>
-            normalizarChaveGrupo(r.serie, r.mesAnoEmissao, r.mesAnoProtocolo) === chaveAlvo,
+            normalizarChaveGrupo(
+              r.serie,
+              r.mesAnoEmissao,
+              r.mesAnoProtocolo,
+              Boolean(r.inutilizada),
+            ) === chaveAlvo,
         )
         .map((r) => r.numeroDoc.trim().toLowerCase()),
     );
@@ -143,6 +158,7 @@ export const PreenchimentoNfeNfcePage: React.FC<PreenchimentoNfeNfcePageProps> =
           numeroDoc: num,
           mesAnoEmissao: emissaoLimpa,
           mesAnoProtocolo: protocoloLimpa,
+          inutilizada,
         });
       }
     }
@@ -167,8 +183,12 @@ export const PreenchimentoNfeNfcePage: React.FC<PreenchimentoNfeNfcePageProps> =
     setRegistros((prev) =>
       prev.filter(
         (item) =>
-          normalizarChaveGrupo(item.serie, item.mesAnoEmissao, item.mesAnoProtocolo) !==
-          chaveGrupo,
+          normalizarChaveGrupo(
+            item.serie,
+            item.mesAnoEmissao,
+            item.mesAnoProtocolo,
+            Boolean(item.inutilizada),
+          ) !== chaveGrupo,
       ),
     );
     setOrdemChaves((prev) => prev.filter((c) => c !== chaveGrupo));
@@ -244,13 +264,14 @@ export const PreenchimentoNfeNfcePage: React.FC<PreenchimentoNfeNfcePageProps> =
       />
 
       <header className={styles['nfe-header']}>
-        <div>
+        <div className={styles['nfe-header-main']}>
           <h2>Preenchimento NF-e e NFC-e</h2>
           <p className={styles['nfe-subtitle']}>
             <strong>{configAtual.titulo}</strong> · Coluna:{' '}
             <strong>{configAtual.colunaSequencia}</strong>
           </p>
         </div>
+
         <div className={styles['nfe-stats']}>
           <div className={styles['nfe-stat-pill']}>
             <span className={styles['nfe-stat-label']}>Docs</span>
@@ -260,6 +281,7 @@ export const PreenchimentoNfeNfcePage: React.FC<PreenchimentoNfeNfcePageProps> =
             <span className={styles['nfe-stat-label']}>Linhas Word</span>
             <strong>{linhasAgrupadas.length}</strong>
           </div>
+          <span className={styles['nfe-modelo-pill']}>{modeloDocumento}</span>
         </div>
       </header>
 
@@ -281,6 +303,8 @@ export const PreenchimentoNfeNfcePage: React.FC<PreenchimentoNfeNfcePageProps> =
         onChangeMesAnoEmissao={setMesAnoEmissao}
         mesAnoProtocolo={mesAnoProtocolo}
         onChangeMesAnoProtocolo={setMesAnoProtocolo}
+        inutilizada={inutilizada}
+        onToggleInutilizada={handleToggleInutilizada}
         numerosTexto={numerosTexto}
         onChangeNumerosTexto={setNumerosTexto}
         onAdicionar={handleAdicionar}

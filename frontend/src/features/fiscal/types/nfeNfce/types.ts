@@ -7,6 +7,7 @@ export interface RegistroDocItem {
   numeroDoc: string;
   mesAnoEmissao: string;
   mesAnoProtocolo: string;
+  inutilizada?: boolean;
 }
 
 export interface LinhaAgrupadaWord {
@@ -14,6 +15,7 @@ export interface LinhaAgrupadaWord {
   serie: string;
   mesAnoEmissao: string;
   mesAnoProtocolo: string;
+  inutilizada?: boolean;
   itens: RegistroDocItem[];
   numerosFormatados: string;
 }
@@ -23,6 +25,7 @@ export interface LinhaWordPayload {
   NUM_DOC: string;
   MES_ANO_EMISSAO: string;
   MES_ANO_PROTOCOLO: string;
+  INUTILIZADA?: boolean;
 }
 
 export interface GerarSequenciaDocxPayload {

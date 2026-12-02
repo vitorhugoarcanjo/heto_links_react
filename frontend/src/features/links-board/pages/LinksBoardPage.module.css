@@ -1,32 +1,87 @@
 .links-page {
-  flex: 1;
+  --links-bg-card: rgba(16, 25, 46, 0.92);
+  --links-bg-card-alt: var(--bg-sidebar, #0b1222);
+  --links-bg-input: var(--bg-input, #0a101d);
+  --links-bg-hover: rgba(30, 46, 79, 0.72);
+
+  --links-border: var(--border-subtle, rgba(148, 163, 184, 0.14));
+  --links-border-strong: rgba(148, 163, 184, 0.28);
+  --links-border-focus: var(--border-focus, #38bdf8);
+
+  --links-text: var(--text-primary, #e2e8f0);
+  --links-text-muted: var(--text-secondary, #94a3b8);
+
+  --links-radius: 12px;
+  --links-radius-sm: 8px;
+  --links-shadow: 0 10px 28px rgba(2, 6, 23, 0.45);
+
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh - var(--global-footer-height, 36px));
+  gap: 0.65rem;
+  width: 100%;
+  max-width: 1440px;
+  min-width: 0;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 0.75rem 1.15rem 0.5rem;
+  box-sizing: border-box;
+  color: var(--links-text);
+  color-scheme: dark;
+}
+
+@media (max-width: 768px) {
+  .links-page {
+    padding: 0.6rem 0.75rem 0.5rem;
+    gap: 0.55rem;
+  }
+}
+
+.links-sticky-top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-radius: var(--links-radius);
+  background: rgba(11, 18, 34, 0.94);
+  backdrop-filter: blur(12px);
+}
+
+.links-body {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.links-footer-wrap {
+  margin-top: auto;
+  min-width: 0;
+  width: 100%;
 }
 
 .clientes-placeholder {
-  margin: 28px 24px;
-  padding: 36px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
+  margin: 24px;
+  padding: 28px;
+  background: var(--links-bg-card);
+  border: 1px solid var(--links-border);
+  border-radius: var(--links-radius);
+  box-shadow: var(--links-shadow);
 }
 
 .clientes-placeholder h1 {
   margin: 0 0 8px;
   font-size: 20px;
-  color: var(--text-primary);
+  color: var(--links-text);
 }
 
 .clientes-placeholder p {
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--links-text-muted);
 }
 
 @media (max-width: 480px) {
   .clientes-placeholder {
-    margin: 16px 12px;
-    padding: 24px 18px;
+    margin: 14px 10px;
+    padding: 20px 16px;
   }
 }

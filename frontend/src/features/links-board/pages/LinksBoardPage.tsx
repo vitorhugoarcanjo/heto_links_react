@@ -88,7 +88,7 @@ export function LinksBoardPage({ boardState }: LinksBoardPageProps) {
   };
 
   return (
-    <main className={styles['links-page']}>
+    <section className={styles['links-page']}>
       <LoadingModal
         aberto={loading}
         titulo="Carregando painel de links"
@@ -96,40 +96,46 @@ export function LinksBoardPage({ boardState }: LinksBoardPageProps) {
         detalhes={[`${grupos.length} grupo(s)`, `${totalLinksGeral} link(s)`]}
       />
 
-      <TopBarFiltro
-        busca={busca}
-        onBuscaChange={setBusca}
-        modoVisualizacao={modoVisualizacao}
-        onModoChange={setModoVisualizacao}
-      />
-
-      {modoVisualizacao === 'colunas' ? (
-        <BoardColunas
-          grupos={gruposFiltrados}
-          modoEdicao={modoEdicao}
-          onEditarGrupo={abrirEditarGrupo}
-          onExcluirGrupo={handleExcluirGrupo}
-          onEditarLink={abrirEditarLink}
-          onExcluirLink={handleExcluirLink}
+      <div className={styles['links-sticky-top']}>
+        <TopBarFiltro
+          busca={busca}
+          onBuscaChange={setBusca}
+          modoVisualizacao={modoVisualizacao}
+          onModoChange={setModoVisualizacao}
         />
-      ) : (
-        <TabelaLinks
-          grupos={gruposFiltrados}
-          modoEdicao={modoEdicao}
-          onEditarLink={abrirEditarLink}
-          onExcluirLink={handleExcluirLink}
-        />
-      )}
+      </div>
 
-      <LinksFooter
-        totalGrupos={gruposFiltrados.length}
-        totalLinksVisiveis={totalLinksVisiveis}
-        totalLinksGeral={totalLinksGeral}
-        modoEdicao={modoEdicao}
-        onToggleEdicao={() => setModoEdicao((prev) => !prev)}
-        onNovoGrupo={abrirNovoGrupo}
-        onNovoLink={abrirNovoLink}
-      />
+      <div className={styles['links-body']}>
+        {modoVisualizacao === 'colunas' ? (
+          <BoardColunas
+            grupos={gruposFiltrados}
+            modoEdicao={modoEdicao}
+            onEditarGrupo={abrirEditarGrupo}
+            onExcluirGrupo={handleExcluirGrupo}
+            onEditarLink={abrirEditarLink}
+            onExcluirLink={handleExcluirLink}
+          />
+        ) : (
+          <TabelaLinks
+            grupos={gruposFiltrados}
+            modoEdicao={modoEdicao}
+            onEditarLink={abrirEditarLink}
+            onExcluirLink={handleExcluirLink}
+          />
+        )}
+
+        <div className={styles['links-footer-wrap']}>
+          <LinksFooter
+            totalGrupos={gruposFiltrados.length}
+            totalLinksVisiveis={totalLinksVisiveis}
+            totalLinksGeral={totalLinksGeral}
+            modoEdicao={modoEdicao}
+            onToggleEdicao={() => setModoEdicao((prev) => !prev)}
+            onNovoGrupo={abrirNovoGrupo}
+            onNovoLink={abrirNovoLink}
+          />
+        </div>
+      </div>
 
       <ModalLink
         aberto={modalLinkAberto}
@@ -145,6 +151,6 @@ export function LinksBoardPage({ boardState }: LinksBoardPageProps) {
         onFechar={() => setModalGrupoAberto(false)}
         onSalvar={salvarGrupo}
       />
-    </main>
+    </section>
   );
 }

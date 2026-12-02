@@ -95,7 +95,9 @@ export const SpedFiscalPage: React.FC = () => {
         dica="Aguarde a conclusão do processamento para evitar cliques duplicados."
       />
 
-      <SpedHeaderStats totais={totais} />
+      <div className={styles['sped-sticky-top']}>
+        <SpedHeaderStats totais={totais} />
+      </div>
 
       <SpedDiagnosticoForm
         diagnosticando={diagnosticando}

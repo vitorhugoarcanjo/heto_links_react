@@ -33,11 +33,13 @@ export function normalizarChaveGrupo(
   serie: string,
   mesAnoEmissao: string,
   mesAnoProtocolo: string,
+  inutilizada = false,
 ): string {
   return [
     serie.trim().toUpperCase(),
-    mesAnoEmissao.trim().toLowerCase(),
-    mesAnoProtocolo.trim().toLowerCase(),
+    inutilizada ? '' : mesAnoEmissao.trim().toLowerCase(),
+    inutilizada ? '' : mesAnoProtocolo.trim().toLowerCase(),
+    inutilizada ? 'INUTILIZADA' : 'NORMAL',
   ].join('||');
 }
 
@@ -69,7 +71,10 @@ export function agruparRegistrosParaWord(
   const mapa = new Map<string, LinhaAgrupadaWord>();
 
   for (const reg of registros) {
-    const chave = normalizarChaveGrupo(reg.serie, reg.mesAnoEmissao, reg.mesAnoProtocolo);
+    const ehInutilizada = Boolean(reg.inutilizada);
+    const emissao = ehInutilizada ? '' : reg.mesAnoEmissao;
+    const protocolo = ehInutilizada ? '' : reg.mesAnoProtocolo;
+    const chave = normalizarChaveGrupo(reg.serie, emissao, protocolo, ehInutilizada);
     const existente = mapa.get(chave);
 
     if (existente) {
@@ -81,8 +86,9 @@ export function agruparRegistrosParaWord(
       mapa.set(chave, {
         chaveGrupo: chave,
         serie: reg.serie,
-        mesAnoEmissao: reg.mesAnoEmissao,
-        mesAnoProtocolo: reg.mesAnoProtocolo,
+        mesAnoEmissao: emissao,
+        mesAnoProtocolo: protocolo,
+        inutilizada: ehInutilizada,
         itens: [reg],
         numerosFormatados: reg.numeroDoc,
       });
@@ -107,10 +113,14 @@ export function agruparRegistrosParaWord(
 export function montarLinhasPayloadWord(linhas: LinhaAgrupadaWord[]): LinhaWordPayload[] {
   if (!Array.isArray(linhas) || linhas.length === 0) return [];
 
-  return linhas.map((grupo) => ({
-    SERIE: grupo.serie,
-    NUM_DOC: grupo.numerosFormatados,
-    MES_ANO_EMISSAO: grupo.mesAnoEmissao,
-    MES_ANO_PROTOCOLO: grupo.mesAnoProtocolo,
-  }));
+  return linhas.map((grupo) => {
+    const ehInutilizada = Boolean(grupo.inutilizada);
+    return {
+      SERIE: grupo.serie,
+      NUM_DOC: grupo.numerosFormatados,
+      MES_ANO_EMISSAO: ehInutilizada ? '' : grupo.mesAnoEmissao,
+      MES_ANO_PROTOCOLO: ehInutilizada ? '' : grupo.mesAnoProtocolo,
+      INUTILIZADA: ehInutilizada,
+    };
+  });
 }

@@ -10,6 +10,8 @@ interface LancamentoDocumentosCardProps {
   onChangeMesAnoEmissao: (valor: string) => void;
   mesAnoProtocolo: string;
   onChangeMesAnoProtocolo: (valor: string) => void;
+  inutilizada: boolean;
+  onToggleInutilizada: (marcada: boolean) => void;
   numerosTexto: string;
   onChangeNumerosTexto: (valor: string) => void;
   onAdicionar: (e: React.FormEvent) => void;
@@ -29,6 +31,8 @@ export const LancamentoDocumentosCard: React.FC<LancamentoDocumentosCardProps> =
   onChangeMesAnoEmissao,
   mesAnoProtocolo,
   onChangeMesAnoProtocolo,
+  inutilizada,
+  onToggleInutilizada,
   numerosTexto,
   onChangeNumerosTexto,
   onAdicionar,
@@ -66,6 +70,8 @@ export const LancamentoDocumentosCard: React.FC<LancamentoDocumentosCardProps> =
     }
   }
 
+  const bloquearDatas = disabled || inutilizada;
+
   return (
     <form className={styles['nfe-card']} onSubmit={onAdicionar}>
       <div className={styles['nfe-section-title']}>
@@ -86,7 +92,9 @@ export const LancamentoDocumentosCard: React.FC<LancamentoDocumentosCardProps> =
             placeholder="001"
             value={serie}
             onChange={handleSerieChange}
-            onKeyDown={(e) => handleKeyDownCampo(e, emissaoRef.current)}
+            onKeyDown={(e) =>
+              handleKeyDownCampo(e, inutilizada ? numerosRef.current : emissaoRef.current)
+            }
           />
         </div>
 
@@ -98,27 +106,45 @@ export const LancamentoDocumentosCard: React.FC<LancamentoDocumentosCardProps> =
             type="text"
             inputMode="numeric"
             maxLength={7}
-            disabled={disabled}
+            disabled={bloquearDatas}
             className={styles['nfe-input']}
-            placeholder="10/2026"
-            value={mesAnoEmissao}
+            placeholder={inutilizada ? 'Bloqueado' : '10/2026'}
+            value={inutilizada ? '' : mesAnoEmissao}
             onChange={(e) => onChangeMesAnoEmissao(formatarMesAno(e.target.value))}
             onKeyDown={(e) => handleKeyDownCampo(e, protocoloRef.current)}
           />
         </div>
 
         <div className={styles['nfe-campo-bloco']}>
-          <label htmlFor="doc-protocolo">Protocolo</label>
+          <div className={styles['nfe-protocolo-topo']}>
+            <label htmlFor="doc-protocolo">Protocolo</label>
+            <label
+              htmlFor="doc-inutilizada"
+              className={joinClasses(
+                styles['nfe-inutilizada-tag'],
+                inutilizada && styles['nfe-inutilizada-tag--ativa'],
+              )}
+            >
+              <input
+                id="doc-inutilizada"
+                type="checkbox"
+                checked={inutilizada}
+                disabled={disabled}
+                onChange={(e) => onToggleInutilizada(e.target.checked)}
+              />
+              <span>INUTILIZADA</span>
+            </label>
+          </div>
           <input
             ref={protocoloRef}
             id="doc-protocolo"
             type="text"
             inputMode="numeric"
             maxLength={7}
-            disabled={disabled}
+            disabled={bloquearDatas}
             className={styles['nfe-input']}
-            placeholder="11/2026"
-            value={mesAnoProtocolo}
+            placeholder={inutilizada ? 'Bloqueado' : '11/2026'}
+            value={inutilizada ? '' : mesAnoProtocolo}
             onChange={(e) => onChangeMesAnoProtocolo(formatarMesAno(e.target.value))}
             onKeyDown={(e) => handleKeyDownCampo(e, numerosRef.current)}
           />

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AppConfig } from '../../features/links-board/types';
 import type { RotaMenu } from '../../types/navigation';
 import { GlobalFooter } from './GlobalFooter';
@@ -12,10 +12,11 @@ interface SidebarLayoutProps {
   children: ReactNode;
 }
 
-const ROTAS_FISCAL: RotaMenu[] = [
-  'sped_fiscal',
-  'sped_contribuicoes',
-  'preenchimento_nfe_nfce',
+const ITENS_FISCAL: Array<{ rota: RotaMenu; titulo: string; icone: string }> = [
+  { rota: 'sped_fiscal', titulo: 'SPED Fiscal', icone: '📄' },
+  { rota: 'sped_contribuicoes', titulo: 'SPED Contribuições', icone: '📑' },
+  { rota: 'preenchimento_nfe_nfce', titulo: 'Preenchimento NF-e e NFC-e', icone: '🧾' },
+  { rota: 'monitoramento_fiscal', titulo: 'Monitoramento Fiscal', icone: '📡' },
 ];
 
 function joinClasses(...classes: Array<string | false | null | undefined>): string {
@@ -29,9 +30,11 @@ export function SidebarLayout({
   erroApi = null,
   children,
 }: SidebarLayoutProps) {
-  const isFiscalAtivo = ROTAS_FISCAL.includes(rotaAtiva);
+  const isFiscalAtivo = ITENS_FISCAL.some((item) => item.rota === rotaAtiva);
   const [fiscalAberto, setFiscalAberto] = useState<boolean>(isFiscalAtivo);
   const [menuMobileAberto, setMenuMobileAberto] = useState<boolean>(false);
+  const [recolhido, setRecolhido] = useState<boolean>(true);
+  const leaveTimeoutRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (isFiscalAtivo) {
@@ -42,6 +45,14 @@ export function SidebarLayout({
   useEffect(() => {
     setMenuMobileAberto(false);
   }, [rotaAtiva]);
+
+  useEffect(() => {
+    return () => {
+      if (leaveTimeoutRef.current !== null) {
+        window.clearTimeout(leaveTimeoutRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!menuMobileAberto) return;
@@ -56,6 +67,31 @@ export function SidebarLayout({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [menuMobileAberto]);
 
+  function cancelarFechamento() {
+    if (leaveTimeoutRef.current !== null) {
+      window.clearTimeout(leaveTimeoutRef.current);
+      leaveTimeoutRef.current = null;
+    }
+  }
+
+  function agendarFechamento(delayMs = 150) {
+    cancelarFechamento();
+    leaveTimeoutRef.current = window.setTimeout(() => {
+      setRecolhido(true);
+    }, delayMs);
+  }
+
+  function handleMouseEnterSidebar() {
+    if (window.innerWidth <= 768) return;
+    cancelarFechamento();
+    setRecolhido(false);
+  }
+
+  function handleMouseLeaveSidebar() {
+    if (window.innerWidth <= 768) return;
+    agendarFechamento(150);
+  }
+
   function handleToggleFiscal() {
     setFiscalAberto((prev) => !prev);
   }
@@ -63,10 +99,13 @@ export function SidebarLayout({
   function handleNavegar(rota: RotaMenu) {
     onSelecionarRota(rota);
     setMenuMobileAberto(false);
+    if (window.innerWidth > 768) {
+      agendarFechamento(120);
+    }
   }
 
   return (
-    <div className={styles['app-shell']}>
+    <div className={joinClasses(styles['app-shell'], recolhido && styles['app-shell--collapsed'])}>
       <div className={styles['mobile-topbar']}>
         <button
           type="button"
@@ -100,6 +139,8 @@ export function SidebarLayout({
           menuMobileAberto && styles['sidebar--mobile-open'],
         )}
         aria-label="Menu principal"
+        onMouseEnter={handleMouseEnterSidebar}
+        onMouseLeave={handleMouseLeaveSidebar}
       >
         <div className={styles['sidebar__brand']}>
           <div className={styles['sidebar__logo']}>H</div>
@@ -107,6 +148,7 @@ export function SidebarLayout({
             <span className={styles['sidebar__title']}>BUSCA DE AJUDA</span>
             <span className={styles['sidebar__sub']}>{config.empresa}</span>
           </div>
+
           <button
             type="button"
             className={styles['sidebar__close-btn']}
@@ -120,18 +162,28 @@ export function SidebarLayout({
         <nav className={styles['sidebar__nav']}>
           <button
             type="button"
+            title="Links"
             className={joinClasses(
               styles['sidebar__item'],
               rotaAtiva === 'links' && styles['sidebar__item--active'],
             )}
             onClick={() => handleNavegar('links')}
           >
-            <span>🔗 Links</span>
+            <span className={styles['sidebar__item-main']}>
+              <span className={styles['sidebar__icon']} aria-hidden="true">🔗</span>
+              <span className={styles['sidebar__label']}>Links</span>
+            </span>
           </button>
 
-          <div className={styles['sidebar__group']}>
+          <div
+            className={joinClasses(
+              styles['sidebar__group'],
+              isFiscalAtivo && styles['sidebar__group--has-active'],
+            )}
+          >
             <button
               type="button"
+              title="Fiscal"
               className={joinClasses(
                 styles['sidebar__item'],
                 styles['sidebar__item--toggle'],
@@ -140,7 +192,10 @@ export function SidebarLayout({
               aria-expanded={fiscalAberto}
               onClick={handleToggleFiscal}
             >
-              <span>📊 Fiscal</span>
+              <span className={styles['sidebar__item-main']}>
+                <span className={styles['sidebar__icon']} aria-hidden="true">📊</span>
+                <span className={styles['sidebar__label']}>Fiscal</span>
+              </span>
               <span
                 className={joinClasses(
                   styles['sidebar__caret'],
@@ -152,54 +207,63 @@ export function SidebarLayout({
               </span>
             </button>
 
+            {recolhido && isFiscalAtivo && (
+              <div className={styles['sidebar__mini-tree']} aria-hidden="true">
+                {ITENS_FISCAL.map((item) => {
+                  const ativo = rotaAtiva === item.rota;
+                  return (
+                    <span
+                      key={item.rota}
+                      title={item.titulo}
+                      className={joinClasses(
+                        styles['sidebar__mini-tree-step'],
+                        ativo && styles['sidebar__mini-tree-step--active'],
+                      )}
+                    >
+                      <span className={styles['sidebar__mini-tree-dot']} />
+                      <span className={styles['sidebar__mini-tree-icon']}>{item.icone}</span>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+
             {fiscalAberto && (
               <div className={styles['sidebar__submenu']} role="group" aria-label="Submódulos de Fiscal">
-                <button
-                  type="button"
-                  className={joinClasses(
-                    styles['sidebar__subitem'],
-                    rotaAtiva === 'sped_fiscal' && styles['sidebar__subitem--active'],
-                  )}
-                  onClick={() => handleNavegar('sped_fiscal')}
-                >
-                  <span>SPED Fiscal</span>
-                </button>
-
-                <button
-                  type="button"
-                  className={joinClasses(
-                    styles['sidebar__subitem'],
-                    rotaAtiva === 'sped_contribuicoes' && styles['sidebar__subitem--active'],
-                  )}
-                  onClick={() => handleNavegar('sped_contribuicoes')}
-                >
-                  <span>SPED Contribuições</span>
-                  <span className={styles['sidebar__badge']}>Futuro</span>
-                </button>
-
-                <button
-                  type="button"
-                  className={joinClasses(
-                    styles['sidebar__subitem'],
-                    rotaAtiva === 'preenchimento_nfe_nfce' && styles['sidebar__subitem--active'],
-                  )}
-                  onClick={() => handleNavegar('preenchimento_nfe_nfce')}
-                >
-                  <span>Preenchimento NF-e e NFC-e</span>
-                </button>
+                {ITENS_FISCAL.map((item) => (
+                  <button
+                    key={item.rota}
+                    type="button"
+                    title={item.titulo}
+                    className={joinClasses(
+                      styles['sidebar__subitem'],
+                      rotaAtiva === item.rota && styles['sidebar__subitem--active'],
+                    )}
+                    onClick={() => handleNavegar(item.rota)}
+                  >
+                    <span className={styles['sidebar__label']}>{item.titulo}</span>
+                    {item.rota === 'sped_contribuicoes' && (
+                      <span className={styles['sidebar__badge']}>Futuro</span>
+                    )}
+                  </button>
+                ))}
               </div>
             )}
           </div>
 
           <button
             type="button"
+            title="Clientes"
             className={joinClasses(
               styles['sidebar__item'],
               rotaAtiva === 'clientes' && styles['sidebar__item--active'],
             )}
             onClick={() => handleNavegar('clientes')}
           >
-            <span>🏢 Clientes</span>
+            <span className={styles['sidebar__item-main']}>
+              <span className={styles['sidebar__icon']} aria-hidden="true">🏢</span>
+              <span className={styles['sidebar__label']}>Clientes</span>
+            </span>
             <span className={styles['sidebar__badge']}>Em breve</span>
           </button>
         </nav>

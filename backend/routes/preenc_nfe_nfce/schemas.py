@@ -15,6 +15,8 @@ class LinhaWordSchema:
     num_doc: str
     mes_ano_emissao: str
     mes_ano_protocolo: str
+    inutilizada: bool = False
+    numeracoes_inutilizadas: str = ""
 
 
 @dataclass
@@ -40,12 +42,28 @@ class GerarSequenciaRequestSchema:
         for item in linhas_raw:
             if not isinstance(item, dict):
                 continue
+
+            inutilizada_raw = item.get("INUTILIZADA", item.get("inutilizada", False))
+            if isinstance(inutilizada_raw, str):
+                inutilizada = inutilizada_raw.strip().lower() in {"1", "true", "sim", "s", "yes"}
+            else:
+                inutilizada = bool(inutilizada_raw)
+
+            num_inut_raw = (
+                item.get("NUMERACOES_INUTILIZADAS")
+                or item.get("INUTILIZADO")
+                or item.get("numeracoes_inutilizadas")
+                or ""
+            )
+
             linhas_word.append(
                 LinhaWordSchema(
                     serie=str(item.get("SERIE", "")).strip(),
                     num_doc=str(item.get("NUM_DOC", "")).strip(),
                     mes_ano_emissao=str(item.get("MES_ANO_EMISSAO", "")).strip(),
                     mes_ano_protocolo=str(item.get("MES_ANO_PROTOCOLO", "")).strip(),
+                    inutilizada=inutilizada,
+                    numeracoes_inutilizadas=str(num_inut_raw).strip(),
                 )
             )
 

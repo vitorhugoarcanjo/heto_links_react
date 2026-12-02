@@ -4,7 +4,7 @@ import io
 from docx import Document
 from docx.table import _Row
 from .queries import obter_caminho_modelo_docx, obter_config_modelo
-from .schemas import GerarSequenciaRequestSchema
+from .schemas import GerarSequenciaRequestSchema, LinhaWordSchema
 
 
 def _substituir_texto_preservando_estilo(
@@ -72,6 +72,25 @@ def _remover_linha_tabela(row) -> None:
         parent.remove(row._tr)
 
 
+def _montar_mapa_linha(item: LinhaWordSchema) -> dict[str, str]:
+    if item.inutilizada:
+        return {
+            "{{SERIE}}": item.serie,
+            "{{NUM_DOC}}": item.num_doc,
+            "{{MES_ANO_EMISSAO}}": "",
+            "{{MES_ANO_PROTOCOLO}}": "",
+            "{{INUTILIZADO}}": "INUTILIZADA",
+        }
+
+    return {
+        "{{SERIE}}": item.serie,
+        "{{NUM_DOC}}": item.num_doc,
+        "{{MES_ANO_EMISSAO}}": item.mes_ano_emissao,
+        "{{MES_ANO_PROTOCOLO}}": item.mes_ano_protocolo,
+        "{{INUTILIZADO}}": "",
+    }
+
+
 def gerar_documento_sequencia_docx(req: GerarSequenciaRequestSchema) -> tuple[io.BytesIO, str]:
     cfg = obter_config_modelo(req.modelo)
     caminho_modelo = obter_caminho_modelo_docx()
@@ -119,12 +138,7 @@ def gerar_documento_sequencia_docx(req: GerarSequenciaRequestSchema) -> tuple[io
             tbl.insert(idx_insercao + offset, novo_tr)
             nova_row = _Row(novo_tr, tabela)
 
-            mapa_linha = {
-                "{{SERIE}}": item.serie,
-                "{{NUM_DOC}}": item.num_doc,
-                "{{MES_ANO_EMISSAO}}": item.mes_ano_emissao,
-                "{{MES_ANO_PROTOCOLO}}": item.mes_ano_protocolo,
-            }
+            mapa_linha = _montar_mapa_linha(item)
             for cell in nova_row.cells:
                 _substituir_em_paragrafos(cell.paragraphs, mapa_linha)
                 for sub in cell.tables:
