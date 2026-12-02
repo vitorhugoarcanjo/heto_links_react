@@ -189,6 +189,50 @@ export const FREEZA_FORMAS_INFO: Record<FreezaFormaId, FreezaFormaInfo> = {
   },
 };
 
+export const SANGUINIUS_FORMAS = ['base', 'furia', 'ascensao'] as const;
+
+export type SanguiniusFormaId = (typeof SANGUINIUS_FORMAS)[number];
+
+export interface SanguiniusFormaInfo {
+  id: SanguiniusFormaId;
+  nome: string;
+  falaSubir: string;
+  falaDescer: string;
+  corAura: string;
+  corCabelo: string;
+  corOlho: string;
+}
+
+export const SANGUINIUS_FORMAS_INFO: Record<SanguiniusFormaId, SanguiniusFormaInfo> = {
+  base: {
+    id: 'base',
+    nome: 'Grande Anjo',
+    falaSubir: 'Pela honra de Baal e do Imperador!',
+    falaDescer: 'Retornei à postura serena do Grande Anjo.',
+    corAura: 'rgba(250, 204, 21, 0.45)',
+    corCabelo: '#facc15',
+    corOlho: '#dc2626',
+  },
+  furia: {
+    id: 'furia',
+    nome: 'Sede de Sangue',
+    falaSubir: 'A SEDE DE SANGUE DESPERTOU! CUIDADO!',
+    falaDescer: 'Contive a fúria do sangue...',
+    corAura: 'rgba(220, 38, 38, 0.88)',
+    corCabelo: '#eab308',
+    corOlho: '#ef4444',
+  },
+  ascensao: {
+    id: 'ascensao',
+    nome: 'Ascensão Dourada',
+    falaSubir: 'ASAS ABERTAS! A LUZ DO PRIMARCA BRILHA!',
+    falaDescer: 'Desci da Ascensão Dourada.',
+    corAura: 'rgba(254, 240, 138, 0.92)',
+    corCabelo: '#fef08a',
+    corOlho: '#f59e0b',
+  },
+};
+
 export type MascoteBalaoFormato =
   | 'fala'
   | 'alegre'
@@ -228,7 +272,8 @@ export type MascotePersonagemId =
   | 'freeza'
   | 'faustao'
   | 'fudencio'
-  | 'manteiga';
+  | 'manteiga'
+  | 'sanguinius';
 
 export interface MascotePersonagem {
   id: MascotePersonagemId;
@@ -248,6 +293,7 @@ export interface MascotePrefs {
   personagem: MascotePersonagemId;
   formaGoku: GokuFormaId;
   formaFreeza: FreezaFormaId;
+  formaSanguinius: SanguiniusFormaId;
   posicao: MascotePosicao | null;
 }
 
@@ -305,5 +351,11 @@ export const MASCOTE_PERSONAGENS: MascotePersonagem[] = [
     nome: 'Manteiguinha',
     titulo: 'Manteiga Derrete',
     descricao: 'Chega na manteiga derrete! Atendimento lisinho, mas não esquenta muito!',
+  },
+  {
+    id: 'sanguinius',
+    nome: 'Sanguinius',
+    titulo: 'Primarca dos Blood Angels',
+    descricao: 'Asas brancas animadas, armadura dourada e formas com Ctrl + Seta pra Cima/Baixo.',
   },
 ];

@@ -2,6 +2,7 @@ import {
   FREEZA_FORMAS,
   GOKU_FORMAS,
   MASCOTE_PERSONAGENS,
+  SANGUINIUS_FORMAS,
   type MascotePrefs,
 } from '../types/mascote';
 
@@ -14,12 +15,14 @@ export const PREFS_PADRAO: MascotePrefs = {
   personagem: 'robo',
   formaGoku: 'base',
   formaFreeza: 'final',
+  formaSanguinius: 'base',
   posicao: null,
 };
 
 const PERSONAGEM_IDS = new Set<string>(MASCOTE_PERSONAGENS.map((p) => p.id));
 const GOKU_FORMA_IDS = new Set<string>(GOKU_FORMAS);
 const FREEZA_FORMA_IDS = new Set<string>(FREEZA_FORMAS);
+const SANGUINIUS_FORMA_IDS = new Set<string>(SANGUINIUS_FORMAS);
 
 function sanitizarSet<T extends string>(valor: unknown, permitidos: Set<string>, padrao: T): T {
   return typeof valor === 'string' && permitidos.has(valor) ? (valor as T) : padrao;
@@ -46,6 +49,11 @@ export function lerPrefsMascote(): MascotePrefs {
       personagem: sanitizarSet(parsed.personagem, PERSONAGEM_IDS, PREFS_PADRAO.personagem),
       formaGoku: sanitizarSet(parsed.formaGoku, GOKU_FORMA_IDS, PREFS_PADRAO.formaGoku),
       formaFreeza: sanitizarSet(parsed.formaFreeza, FREEZA_FORMA_IDS, PREFS_PADRAO.formaFreeza),
+      formaSanguinius: sanitizarSet(
+        parsed.formaSanguinius,
+        SANGUINIUS_FORMA_IDS,
+        PREFS_PADRAO.formaSanguinius
+      ),
       posicao: posValida,
     };
   } catch {

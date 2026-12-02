@@ -296,6 +296,52 @@ const FALAS_PERSONAGEM: Record<
       'Deixa eu derreter esse problema aqui...',
     ],
   },
+  sanguinius: {
+    digitando: [
+      'Acompanho cada linha com a vigília de Baal.',
+      'Nobreza e precisão mantêm o plantão firme.',
+    ],
+    clicado: [
+      'Saudações, irmão de batalha.',
+      'Asas firmes — o que exige sua atenção?',
+    ],
+    feliz: [
+      'Uma vitória digna dos Blood Angels.',
+      'Que a luz guie este resultado.',
+    ],
+    animado: [
+      'Por Sanguinius e pela IX Legião! Avante!',
+      'Hoje o ritmo está à altura dos céus!',
+    ],
+    bravo: [
+      'Não provoque a fúria contida sob este ouro!',
+      'Basta de insistência — mantenha a compostura.',
+    ],
+    doidao: [
+      'O SANGUE FERVE! NADA VAI FICAR DE PÉ!',
+      'FÚRIA DESATADA NOS CÉUS!',
+    ],
+    tonto: [
+      'Até um primarca sente o giro dos céus...',
+      'O horizonte rodou depressa demais.',
+    ],
+    zonzo: [
+      'As correntes de ar balançaram forte agora.',
+      'Segure o rumo — o céu girou!',
+    ],
+    pensando: [
+      'Contemplo o futuro antes do próximo passo...',
+      'Há um peso maior nesta decisão.',
+    ],
+    triste: [
+      'Mesmo os anjos carregam presságios sombrios...',
+      'Um silêncio pesado tomou o salão.',
+    ],
+    dormindo: [
+      'Zzz... repousando as asas por um instante...',
+      'Zzz... sonhos dourados sobre Baal...',
+    ],
+  },
 };
 
 const ultimaFrase: Record<string, string> = {};

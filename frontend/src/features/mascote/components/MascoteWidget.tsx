@@ -7,6 +7,8 @@ import {
   FREEZA_FORMAS_INFO,
   GOKU_FORMAS,
   GOKU_FORMAS_INFO,
+  SANGUINIUS_FORMAS,
+  SANGUINIUS_FORMAS_INFO,
   type FreezaFormaId,
   type GokuFormaId,
   type MascoteHumor,
@@ -15,6 +17,7 @@ import {
   type MascotePrefs,
   type MascoteRajada,
   type MascoteRajadaTipo,
+  type SanguiniusFormaId,
 } from '../types/mascote';
 import { useTypingMood } from '../hooks/useTypingMood';
 import { useDraggablePosition } from '../hooks/useDraggablePosition';
@@ -266,7 +269,13 @@ export const MascoteWidget: React.FC = () => {
   const alterarFormaPersonagem = useCallback(
     (direcao: 'subir' | 'descer') => {
       if (!prefs.ativo || prefs.minimizado) return;
-      if (prefs.personagem !== 'goku' && prefs.personagem !== 'freeza') return;
+      if (
+        prefs.personagem !== 'goku' &&
+        prefs.personagem !== 'freeza' &&
+        prefs.personagem !== 'sanguinius'
+      ) {
+        return;
+      }
 
       const agora = Date.now();
       if (agora - ultimoAtalhoTransformacaoRef.current < 160) return;
@@ -302,22 +311,46 @@ export const MascoteWidget: React.FC = () => {
         return;
       }
 
-      const atualIdx = FREEZA_FORMAS.indexOf(prefs.formaFreeza);
+      if (prefs.personagem === 'freeza') {
+        const atualIdx = FREEZA_FORMAS.indexOf(prefs.formaFreeza);
+        const baseIdx = atualIdx >= 0 ? atualIdx : 0;
+
+        if (direcao === 'subir') {
+          const proximoIdx = Math.min(FREEZA_FORMAS.length - 1, baseIdx + 1);
+          const novaForma: FreezaFormaId = FREEZA_FORMAS[proximoIdx] ?? 'primeira';
+          const info = FREEZA_FORMAS_INFO[novaForma];
+          atualizarPrefs({ formaFreeza: novaForma });
+          aplicarHumorInteracao(novaForma === 'dourado' ? 'animado' : 'doidao', 1800);
+          dispararRajada(novaForma === 'dourado' ? 'confete' : 'faiscas');
+          enviarMensagemMascote(info.falaSubir, 'animado', 2600);
+        } else {
+          const anteriorIdx = Math.max(0, baseIdx - 1);
+          const novaForma: FreezaFormaId = FREEZA_FORMAS[anteriorIdx] ?? 'primeira';
+          const info = FREEZA_FORMAS_INFO[novaForma];
+          atualizarPrefs({ formaFreeza: novaForma });
+          aplicarHumorInteracao('clicado', 1200);
+          dispararRajada('poof');
+          enviarMensagemMascote(info.falaDescer, 'feliz', 2200);
+        }
+        return;
+      }
+
+      const atualIdx = SANGUINIUS_FORMAS.indexOf(prefs.formaSanguinius);
       const baseIdx = atualIdx >= 0 ? atualIdx : 0;
 
       if (direcao === 'subir') {
-        const proximoIdx = Math.min(FREEZA_FORMAS.length - 1, baseIdx + 1);
-        const novaForma: FreezaFormaId = FREEZA_FORMAS[proximoIdx] ?? 'primeira';
-        const info = FREEZA_FORMAS_INFO[novaForma];
-        atualizarPrefs({ formaFreeza: novaForma });
-        aplicarHumorInteracao(novaForma === 'dourado' ? 'animado' : 'doidao', 1800);
-        dispararRajada(novaForma === 'dourado' ? 'confete' : 'faiscas');
+        const proximoIdx = Math.min(SANGUINIUS_FORMAS.length - 1, baseIdx + 1);
+        const novaForma: SanguiniusFormaId = SANGUINIUS_FORMAS[proximoIdx] ?? 'base';
+        const info = SANGUINIUS_FORMAS_INFO[novaForma];
+        atualizarPrefs({ formaSanguinius: novaForma });
+        aplicarHumorInteracao(novaForma === 'ascensao' ? 'animado' : 'doidao', 1800);
+        dispararRajada(novaForma === 'ascensao' ? 'confete' : 'faiscas');
         enviarMensagemMascote(info.falaSubir, 'animado', 2600);
       } else {
         const anteriorIdx = Math.max(0, baseIdx - 1);
-        const novaForma: FreezaFormaId = FREEZA_FORMAS[anteriorIdx] ?? 'primeira';
-        const info = FREEZA_FORMAS_INFO[novaForma];
-        atualizarPrefs({ formaFreeza: novaForma });
+        const novaForma: SanguiniusFormaId = SANGUINIUS_FORMAS[anteriorIdx] ?? 'base';
+        const info = SANGUINIUS_FORMAS_INFO[novaForma];
+        atualizarPrefs({ formaSanguinius: novaForma });
         aplicarHumorInteracao('clicado', 1200);
         dispararRajada('poof');
         enviarMensagemMascote(info.falaDescer, 'feliz', 2200);
@@ -332,6 +365,7 @@ export const MascoteWidget: React.FC = () => {
       prefs.ativo,
       prefs.formaFreeza,
       prefs.formaGoku,
+      prefs.formaSanguinius,
       prefs.minimizado,
       prefs.personagem,
     ]
@@ -339,7 +373,13 @@ export const MascoteWidget: React.FC = () => {
 
   useEffect(() => {
     if (!prefs.ativo || prefs.minimizado) return;
-    if (prefs.personagem !== 'goku' && prefs.personagem !== 'freeza') return;
+    if (
+      prefs.personagem !== 'goku' &&
+      prefs.personagem !== 'freeza' &&
+      prefs.personagem !== 'sanguinius'
+    ) {
+      return;
+    }
 
     const aoKeydownLocal = (e: KeyboardEvent) => {
       if (!e.ctrlKey || e.altKey || e.metaKey) return;
@@ -730,6 +770,7 @@ export const MascoteWidget: React.FC = () => {
         personagemAtual={prefs.personagem}
         formaGoku={prefs.formaGoku}
         formaFreeza={prefs.formaFreeza}
+        formaSanguinius={prefs.formaSanguinius}
         onSelecionarPersonagem={(personagem: MascotePersonagemId) =>
           atualizarPrefs({ personagem })
         }
@@ -743,11 +784,13 @@ export const MascoteWidget: React.FC = () => {
     const iconeMin =
       prefs.personagem === 'goku'
         ? '🔥'
-        : prefs.personagem === 'manteiga'
-          ? '🧈'
-          : prefs.personagem === 'faustao'
-            ? '🎤'
-            : '🤖';
+        : prefs.personagem === 'sanguinius'
+          ? '🪽'
+          : prefs.personagem === 'manteiga'
+            ? '🧈'
+            : prefs.personagem === 'faustao'
+              ? '🎤'
+              : '🤖';
 
     return (
       <div
@@ -781,9 +824,11 @@ export const MascoteWidget: React.FC = () => {
       ? `${GOKU_FORMAS_INFO[prefs.formaGoku].nome} (Ctrl+↑/↓)`
       : prefs.personagem === 'freeza'
         ? `${FREEZA_FORMAS_INFO[prefs.formaFreeza].nome} (Ctrl+↑/↓)`
-        : cps > 0
-          ? `${cps} t/s`
-          : humorBase;
+        : prefs.personagem === 'sanguinius'
+          ? `${SANGUINIUS_FORMAS_INFO[prefs.formaSanguinius].nome} (Ctrl+↑/↓)`
+          : cps > 0
+            ? `${cps} t/s`
+            : humorBase;
 
   return (
     <>
@@ -845,6 +890,7 @@ export const MascoteWidget: React.FC = () => {
               humor={humorBase}
               formaGoku={prefs.formaGoku}
               formaFreeza={prefs.formaFreeza}
+              formaSanguinius={prefs.formaSanguinius}
               size={136}
               falando={falando}
               olhar={olhar}
@@ -861,6 +907,7 @@ export const MascoteWidget: React.FC = () => {
         personagemAtual={prefs.personagem}
         formaGoku={prefs.formaGoku}
         formaFreeza={prefs.formaFreeza}
+        formaSanguinius={prefs.formaSanguinius}
         onSelecionarPersonagem={(personagem) => atualizarPrefs({ personagem })}
         onAlternarAtivo={(ativo) => atualizarPrefs({ ativo })}
         onFechar={() => setModalAberto(false)}

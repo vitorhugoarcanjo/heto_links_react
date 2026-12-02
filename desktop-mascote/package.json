@@ -15,5 +15,8 @@
   },
   "dependencies": {
     "uiohook-napi": "^1.5.5"
+  },
+  "overrides": {
+    "yauzl": "^3.3.1"
   }
 }

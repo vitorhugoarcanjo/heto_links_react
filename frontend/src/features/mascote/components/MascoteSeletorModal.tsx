@@ -5,6 +5,7 @@ import {
   type FreezaFormaId,
   type GokuFormaId,
   type MascotePersonagemId,
+  type SanguiniusFormaId,
 } from '../types/mascote';
 import './mascote.css';
 
@@ -14,6 +15,7 @@ interface MascoteSeletorModalProps {
   personagemAtual: MascotePersonagemId;
   formaGoku?: GokuFormaId;
   formaFreeza?: FreezaFormaId;
+  formaSanguinius?: SanguiniusFormaId;
   onSelecionarPersonagem: (id: MascotePersonagemId) => void;
   onAlternarAtivo: (ativo: boolean) => void;
   onFechar: () => void;
@@ -27,6 +29,7 @@ export const MascoteSeletorModal: React.FC<MascoteSeletorModalProps> = ({
   personagemAtual,
   formaGoku = 'base',
   formaFreeza = 'final',
+  formaSanguinius = 'base',
   onSelecionarPersonagem,
   onAlternarAtivo,
   onFechar,
@@ -74,6 +77,7 @@ export const MascoteSeletorModal: React.FC<MascoteSeletorModalProps> = ({
                   humor="digitando"
                   formaGoku={formaGoku}
                   formaFreeza={formaFreeza}
+                  formaSanguinius={formaSanguinius}
                   size={76}
                   olhar={OLHAR_PADRAO}
                 />

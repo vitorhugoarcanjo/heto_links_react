@@ -17,6 +17,7 @@ import type {
   GokuFormaId,
   MascoteHumor,
   MascotePersonagemId,
+  SanguiniusFormaId,
 } from '../types/mascote';
 import { Goku3D } from './personagens/Goku3D';
 import { Freeza3D } from './personagens/Freeza3D';
@@ -27,6 +28,7 @@ import { Dev3D } from './personagens/Dev3D';
 import { Faustao3D } from './personagens/Faustao3D';
 import { Fudencio3D } from './personagens/Fudencio3D';
 import { Manteiga3D } from './personagens/Manteiga3D';
+import { Sanguinius3D } from './personagens/Sanguinius3D';
 import { EnergyAura } from './mascotCore/effects/EnergyAura';
 import { LightningArcs } from './mascotCore/effects/LightningArcs';
 import { GOKU_FORMAS } from './mascotCore/formasConfig';
@@ -36,6 +38,7 @@ export interface MascoteCena3DProps {
   humor: MascoteHumor;
   formaGoku?: GokuFormaId;
   formaFreeza?: FreezaFormaId;
+  formaSanguinius?: SanguiniusFormaId;
   size?: number;
   falando?: boolean;
   olhar: { x: number; y: number };
@@ -195,6 +198,7 @@ const BonecoPorPersonagem: FC<MascoteCena3DProps> = ({
   humor,
   formaGoku = 'base',
   formaFreeza = 'final',
+  formaSanguinius = 'base',
   falando = false,
   olhar,
 }) => {
@@ -215,6 +219,10 @@ const BonecoPorPersonagem: FC<MascoteCena3DProps> = ({
       return <Fudencio3D humor={humor} falando={falando} olhar={olhar} />;
     case 'manteiga':
       return <Manteiga3D humor={humor} falando={falando} olhar={olhar} />;
+    case 'sanguinius':
+      return (
+        <Sanguinius3D humor={humor} forma={formaSanguinius} falando={falando} olhar={olhar} />
+      );
     case 'robo':
     default:
       return <Robo3D humor={humor} falando={falando} olhar={olhar} />;
