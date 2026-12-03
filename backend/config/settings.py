@@ -19,9 +19,9 @@ DB_PATH = str(INSTANCE_DIR / "meus_links.db")
 DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{DB_PATH}")
 
 SECRET_KEY = os.getenv("SECRET_KEY", "hetosoft-links-dev-key")
-EMPRESA = "Hetosoft Sistemas"
-TITULO_SISTEMA = "HETOSOFT • Central de Links"
-VERSAO_SISTEMA = "v1.0.0"
+EMPRESA = "Central de ajuda"
+TITULO_SISTEMA = "Central de ajuda"
+VERSAO_SISTEMA = "v1.0.1"
 
 GEMINI_API_KEY = (os.getenv("GEMINI_API_KEY") or "").strip()
 GEMINI_MODEL = (os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite").strip()
