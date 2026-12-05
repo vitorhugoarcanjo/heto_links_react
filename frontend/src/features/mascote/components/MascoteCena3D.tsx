@@ -24,6 +24,8 @@ import {
 import { GokuEfeitos } from '../personagens/goku/efeitos';
 import type { FreezaFormaId } from '../personagens/freeza/config';
 import type { SanguiniusFormaId } from '../personagens/sanguinius/config';
+import type { RefMovimento } from '../personagens/glb/tiposRig';
+import { ContextoArraste, type ConfigArraste } from './rig/contextoArraste';
 
 export interface MascoteCena3DProps {
   personagem: MascotePersonagemId;
@@ -35,6 +37,8 @@ export interface MascoteCena3DProps {
   falando?: boolean;
   olhar: { x: number; y: number };
   modelosGlb?: Partial<Record<string, string>>;
+  /** Movimento do arraste (ref vinda do MascoteWidget) */
+  movimento?: RefMovimento;
 }
 
 const URLS_GLB_PADRAO: Partial<Record<string, string>> = {};
@@ -204,6 +208,7 @@ const BonecoPorPersonagem: FC<MascoteCena3DProps> = ({
   falando = false,
   olhar,
   modelosGlb,
+  movimento,
 }) => {
   const definicao = obterDefinicaoPersonagem(personagem);
   const Componente3D =
@@ -240,6 +245,7 @@ const BonecoPorPersonagem: FC<MascoteCena3DProps> = ({
       falando={falando}
       olhar={olhar}
       glbUrl={glbUrl}
+      movimento={movimento}
     />
   );
 };
@@ -266,6 +272,18 @@ export const MascoteCena3D: FC<MascoteCena3DProps> = (props) => {
   const urlGlb = usarGlbExternoNoContainer ? resolverUrlGlb(props) : undefined;
   const fallbackPersonagem = <BonecoPorPersonagem {...props} />;
   const isMiniatura = baseTamanho < 100;
+  const definicaoArraste = obterDefinicaoPersonagem(props.personagem);
+  const ctxArraste = useMemo<ConfigArraste | null>(
+    () =>
+      props.movimento
+        ? {
+            movimento: props.movimento,
+            intensidade: definicaoArraste.intensidadeArraste ?? 1,
+            estilo: definicaoArraste.estiloArraste ?? 'bater',
+          }
+        : null,
+    [props.movimento, definicaoArraste.intensidadeArraste, definicaoArraste.estiloArraste]
+  );
 
   return (
     <Canvas
@@ -281,26 +299,28 @@ export const MascoteCena3D: FC<MascoteCena3DProps> = (props) => {
         gl.setClearColor(new Color(0x000000), 0);
       }}
     >
-      <ambientLight intensity={0.45} />
-      <hemisphereLight args={['#f8fafc', '#1e293b', 0.45]} />
-      <directionalLight position={[2.6, 3.8, 3.8]} intensity={1.45} color="#ffffff" />
-      <directionalLight position={[-2.8, 1.8, -2.6]} intensity={0.55} color="#e0f2fe" />
+      <ContextoArraste.Provider value={ctxArraste}>
+        <ambientLight intensity={0.45} />
+        <hemisphereLight args={['#f8fafc', '#1e293b', 0.45]} />
+        <directionalLight position={[2.6, 3.8, 3.8]} intensity={1.45} color="#ffffff" />
+        <directionalLight position={[-2.8, 1.8, -2.6]} intensity={0.55} color="#e0f2fe" />
 
-      {urlGlb ? (
-        <ErroModeloGlbBoundary fallback={fallbackPersonagem}>
-          <Suspense fallback={fallbackPersonagem}>
-            <ModeloExternoGlb
-              url={urlGlb}
-              personagem={props.personagem}
-              formaGoku={formaGoku}
-              humor={props.humor}
-              olhar={props.olhar}
-            />
-          </Suspense>
-        </ErroModeloGlbBoundary>
-      ) : (
-        fallbackPersonagem
-      )}
+        {urlGlb ? (
+          <ErroModeloGlbBoundary fallback={fallbackPersonagem}>
+            <Suspense fallback={fallbackPersonagem}>
+              <ModeloExternoGlb
+                url={urlGlb}
+                personagem={props.personagem}
+                formaGoku={formaGoku}
+                humor={props.humor}
+                olhar={props.olhar}
+              />
+            </Suspense>
+          </ErroModeloGlbBoundary>
+        ) : (
+          fallbackPersonagem
+        )}
+      </ContextoArraste.Provider>
     </Canvas>
   );
 };

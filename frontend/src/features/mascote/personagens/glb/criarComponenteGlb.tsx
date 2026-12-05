@@ -12,7 +12,13 @@ export function criarComponenteGlb(
 ): ComponentType<MascotePersonagem3DProps> {
   useGLTF.preload(url);
 
-  return function BonecoGlb({ humor, forma, falando, olhar }: MascotePersonagem3DProps) {
+  return function BonecoGlb({
+    humor,
+    forma,
+    falando,
+    olhar,
+    movimento,
+  }: MascotePersonagem3DProps) {
     return (
       <Suspense fallback={null}>
         <ModeloRiggado
@@ -22,6 +28,7 @@ export function criarComponenteGlb(
           forma={forma}
           falando={falando}
           olhar={olhar}
+          movimento={movimento}
         />
       </Suspense>
     );

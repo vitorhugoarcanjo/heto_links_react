@@ -40,6 +40,8 @@ export const SANGUINIUS_RIG: ConfigRig = {
   altura: 2.35,
   baseY: -1.02,
   ossoCabeca: 'cabeca',
+  // giro e inclinação do corpo ao arrastar (radianos); diminua se o canvas cortar as asas
+  arraste: { giroMax: 1.35, inclinacaoMax: 0.55 },
   humores: {
     clicado: 'clique',
     feliz: 'feliz',
@@ -209,5 +211,37 @@ export const SANGUINIUS_RIG: ConfigRig = {
         },
         { inclinacao: 0.14 * sin(t * 4) }
       ),
+    /**
+     * Arraste (usada pelo motor enquanto o boneco é segurado e movido).
+     * vy < 0 = subindo (bate forte, pernas soltas); vy > 0 = descendo (asas abertas, planando).
+     * A virada e a inclinação do corpo para os lados são feitas pelo motor, com vx.
+     * `fase` é acumulada pelo motor: a velocidade muda o ritmo sem dar salto.
+     */
+    arrastar: ({ fase, vx, vy, velocidade }) => {
+      const subindo = max(0, -vy);
+      const descendo = max(0, vy);
+      const bate = sin(fase);
+      // batida limitada (~40°) por causa da malha única; ao planar quase não bate
+      const amplitude = (26 + 14 * velocidade) * (1 - 0.8 * descendo);
+      // asas abrem mais quando planam
+      const abertura = 12 + 18 * descendo + 8 * subindo * bate;
+      // pernas soltas, balançando com atraso em relação às asas
+      const solta = sin(fase - 1.1);
+      return corpo(
+        {
+          asa: [0, amplitude * bate, abertura],
+          braco: [4 + 4 * subindo, 0, 9 + 6 * descendo],
+          antebraco: [-8, 0, 0],
+          tronco: [6 + 10 * velocidade, 0, 0],
+          cabeca: [-8, 0, -6 * vx],
+          pernaE: [12 + 10 * subindo * solta + 6 * velocidade, 0, 0],
+          pernaD: [8 + 10 * subindo * -solta + 6 * velocidade, 0, 0],
+        },
+        {
+          altura: 0.13 - 0.04 * bate * (1 - descendo),
+          esticar: 0.03 * subindo - 0.02 * descendo,
+        }
+      );
+    },
   },
 };

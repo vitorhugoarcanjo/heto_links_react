@@ -4,6 +4,7 @@ import { useGLTF } from '@react-three/drei';
 import sanguiniusGlbUrl from './Sanguinius.glb?url';
 import type { MascoteHumor } from '../../types/mascote';
 import type { SanguiniusFormaId } from './config';
+import type { RefMovimento } from '../glb/tiposRig';
 import { SanguiniusGlbBoundary } from './SanguiniusGlbBoundary';
 import { SanguiniusModeloGlb } from './SanguiniusModeloGlb';
 import { SanguiniusProcedural } from './SanguiniusProcedural';
@@ -16,6 +17,7 @@ export interface Sanguinius3DProps {
   falando?: boolean;
   olhar: { x: number; y: number };
   glbUrl?: string;
+  movimento?: RefMovimento;
 }
 
 export const Sanguinius3D: FC<Sanguinius3DProps> = ({
@@ -24,6 +26,7 @@ export const Sanguinius3D: FC<Sanguinius3DProps> = ({
   falando = false,
   olhar,
   glbUrl,
+  movimento,
 }) => {
   const formaId = (forma as SanguiniusFormaId) ?? 'base';
   const urlResolvida = glbUrl ?? sanguiniusGlbUrl;
@@ -47,6 +50,7 @@ export const Sanguinius3D: FC<Sanguinius3DProps> = ({
           formaId={formaId}
           falando={falando}
           olhar={olhar}
+          movimento={movimento}
         />
       </Suspense>
     </SanguiniusGlbBoundary>

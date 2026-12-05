@@ -3,6 +3,7 @@ import { useMemo, type FC } from 'react';
 import { Color } from 'three';
 import type { MascoteHumor } from '../../types/mascote';
 import { ModeloRiggado } from '../glb/ModeloRiggado';
+import type { RefMovimento } from '../glb/tiposRig';
 import { SANGUINIUS_FORMAS_CONFIG, type SanguiniusFormaId } from './config';
 import { SanguiniusAura } from './efeitos';
 import { SANGUINIUS_RIG } from './rig';
@@ -13,6 +14,7 @@ export interface SanguiniusModeloGlbProps {
   formaId: SanguiniusFormaId;
   falando: boolean;
   olhar: { x: number; y: number };
+  movimento?: RefMovimento;
 }
 
 const VELOCIDADE: Record<SanguiniusFormaId, number> = { base: 1, ascensao: 1.15, furia: 1.35 };
@@ -23,6 +25,7 @@ export const SanguiniusModeloGlb: FC<SanguiniusModeloGlbProps> = ({
   formaId,
   falando,
   olhar,
+  movimento,
 }) => {
   const cfg = SANGUINIUS_FORMAS_CONFIG[formaId] ?? SANGUINIUS_FORMAS_CONFIG.base;
   const base = formaId === 'base';
@@ -51,6 +54,7 @@ export const SanguiniusModeloGlb: FC<SanguiniusModeloGlbProps> = ({
         humor={humor}
         falando={falando}
         olhar={olhar}
+        movimento={movimento}
         forma={formaId}
         velocidade={VELOCIDADE[formaId] ?? 1}
         tinta={tinta}

@@ -37,6 +37,8 @@ export interface RigBaseProps {
   escalaCabeca?: number | EscalaTripla;
   escalaPerna?: number | EscalaTripla;
   temBotas?: boolean;
+  /** Cor da faixa no topo da bota. Sem valor, usa a cor da roupa (como antes) */
+  corBordaBota?: string;
   temFaixaGoku?: boolean;
   temMangaGi?: boolean;
   temMunhequeira?: boolean;
@@ -77,6 +79,7 @@ export const RigBase: FC<RigBaseProps> = ({
   escalaCabeca,
   escalaPerna,
   temBotas = true,
+  corBordaBota,
   temFaixaGoku = false,
   temMangaGi = false,
   temMunhequeira = false,
@@ -199,6 +202,26 @@ export const RigBase: FC<RigBaseProps> = ({
     []
   );
 
+  const bordaBotaMat = useMemo(
+    () =>
+      createAnimeToonMaterial({
+        color: corBordaBota ?? roupa,
+        rimColor: rimCor,
+        rimIntensity: rimIntensidade * 0.8,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
+  useEffect(() => {
+    updateAnimeToonMaterial(bordaBotaMat, {
+      color: corBordaBota ?? roupa,
+      rimColor: rimCor,
+      rimIntensity: rimIntensidade * 0.8,
+    });
+    return () => bordaBotaMat.dispose();
+  }, [bordaBotaMat, corBordaBota, roupa, rimCor, rimIntensidade]);
+
   useEffect(() => {
     updateAnimeToonMaterial(peleMat, {
       color: pele,
@@ -278,7 +301,13 @@ export const RigBase: FC<RigBaseProps> = ({
         scale={[espessuraBraco, 1, espessuraBraco]}
       >
         {temMangaGi && (
-          <mesh geometry={sleeveGeo} material={roupaMat} rotation={[0, 0, sign * -0.06]} />
+          <>
+            {/* ombro arredondado: cobre a junta e o topo da manga quando o braço levanta ou vai para trás */}
+            <mesh position={[0, 0.015, 0]} scale={[1, 0.95, 1]} material={roupaMat}>
+              <sphereGeometry args={[0.116, 18, 14]} />
+            </mesh>
+            <mesh geometry={sleeveGeo} material={roupaMat} />
+          </>
         )}
         <mesh geometry={armGeo} material={peleMat} />
 
@@ -316,7 +345,7 @@ export const RigBase: FC<RigBaseProps> = ({
           {temBotas ? (
             <>
               <mesh geometry={bootGeo} material={peMat} />
-              <mesh position={[0, 0.062, 0.02]} material={roupaMat}>
+              <mesh position={[0, 0.062, 0.02]} material={corBordaBota ? bordaBotaMat : roupaMat}>
                 <cylinderGeometry args={[0.104, 0.102, 0.018, 18]} />
               </mesh>
               <mesh position={[0, -0.1, 0.055]}>

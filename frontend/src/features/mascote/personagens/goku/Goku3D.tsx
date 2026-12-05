@@ -55,6 +55,50 @@ const MECHAS_BASE: MechaSpec[] = [
   { pos: [0, 0.02, -0.36], rot: [-1.45, 0, 0], scale: [0.22, 0.44, 0.17], curveZ: -0.16, liftFactor: 0.5 },
 ];
 
+/** Emblema "Go" do gi, no peito esquerdo (direito de quem olha) */
+const SimboloGo: FC = () => (
+  <group position={[0.14, -0.01, 0.208]} rotation={[0, 0.47, 0]}>
+    <mesh rotation={[Math.PI / 2, 0, 0]}>
+      <cylinderGeometry args={[0.052, 0.052, 0.008, 24]} />
+      <meshToonMaterial color="#fff7ed" />
+    </mesh>
+    <mesh position={[0, 0.014, 0.006]}>
+      <boxGeometry args={[0.07, 0.011, 0.004]} />
+      <meshToonMaterial color="#111827" />
+    </mesh>
+    <mesh position={[0, 0, 0.006]}>
+      <boxGeometry args={[0.011, 0.07, 0.004]} />
+      <meshToonMaterial color="#111827" />
+    </mesh>
+    <mesh position={[0.02, -0.022, 0.006]}>
+      <boxGeometry args={[0.03, 0.011, 0.004]} />
+      <meshToonMaterial color="#111827" />
+    </mesh>
+  </group>
+);
+
+/** Emblema da Tartaruga (Kame) nas costas do gi */
+const SimboloKame: FC<{ z: number }> = ({ z }) => (
+  <group position={[0, 0.05, z]} rotation={[0, Math.PI, 0]}>
+    <mesh rotation={[Math.PI / 2, 0, 0]}>
+      <cylinderGeometry args={[0.088, 0.088, 0.008, 28]} />
+      <meshToonMaterial color="#fff7ed" />
+    </mesh>
+    <mesh position={[0, 0, 0.006]}>
+      <torusGeometry args={[0.056, 0.007, 6, 24]} />
+      <meshToonMaterial color="#111827" />
+    </mesh>
+    <mesh position={[0, 0, 0.006]}>
+      <boxGeometry args={[0.1, 0.011, 0.004]} />
+      <meshToonMaterial color="#111827" />
+    </mesh>
+    <mesh position={[0, 0, 0.006]}>
+      <boxGeometry args={[0.011, 0.1, 0.004]} />
+      <meshToonMaterial color="#111827" />
+    </mesh>
+  </group>
+);
+
 export const Goku3D: FC<Goku3DProps> = ({ humor, forma, falando = false, olhar }) => {
   const cfg = GOKU_FORMAS_CONFIG[forma] ?? GOKU_FORMAS_CONFIG.base;
   const cabeloRef = useRef<Group>(null);
@@ -126,12 +170,13 @@ export const Goku3D: FC<Goku3DProps> = ({ humor, forma, falando = false, olhar }
       falando={falando}
       olhar={olhar}
       pele="#f4be96"
-      roupa={isSsj4 ? '#be123c' : '#ea580c'}
-      detalhe={isSsj4 ? '#f59e0b' : '#1d4ed8'}
+      roupa={isSsj4 ? '#be123c' : '#f97316'}
+      detalhe={isSsj4 ? '#f59e0b' : '#1e40af'}
       cabelo={cfg.cabelo}
       olho={cfg.olho}
       corMao="#f4be96"
-      corPe="#1d4ed8"
+      corPe={isSsj4 ? '#1d4ed8' : '#1e40af'}
+      corBordaBota={isSsj4 ? '#f59e0b' : '#facc15'}
       brilhoEmissivo={cfg.brilhoEmissivo}
       intensidadeEmissiva={cfg.intensidadeEmissiva}
       escalaTronco={cfg.escalaTronco}
@@ -144,6 +189,7 @@ export const Goku3D: FC<Goku3DProps> = ({ humor, forma, falando = false, olhar }
       temMunhequeira
       bochechasVisiveis
       musculoso
+      detalheMusculo={!isSsj4 ? <SimboloGo /> : undefined}
       naCabeca={
         <group ref={cabeloRef}>
           <mesh geometry={hairCapGeo} material={hairMat} />
@@ -184,6 +230,8 @@ export const Goku3D: FC<Goku3DProps> = ({ humor, forma, falando = false, olhar }
               <meshToonMaterial color={isSsj4 ? '#be123c' : '#451a03'} />
             </mesh>
           )}
+
+          {!isSsj4 && <SimboloKame z={-0.228 * cfg.escalaTronco} />}
 
           <GokuEfeitos cfg={cfg} />
         </>

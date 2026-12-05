@@ -4,7 +4,7 @@ import { useGLTF } from '@react-three/drei';
 import { Box3, Color, Mesh, MeshStandardMaterial, Vector3, type Group, type Object3D } from 'three';
 import { clone as clonarComEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { MascoteHumor } from '../../types/mascote';
-import type { ConfigRig } from './tiposRig';
+import type { ConfigRig, RefMovimento } from './tiposRig';
 import { useAnimacaoRig } from './useAnimacaoRig';
 
 export interface ModeloRiggadoProps {
@@ -13,6 +13,7 @@ export interface ModeloRiggadoProps {
   humor: MascoteHumor;
   falando?: boolean;
   olhar: { x: number; y: number };
+  movimento?: RefMovimento;
   forma?: string;
   velocidade?: number;
   tinta?: string;
@@ -53,6 +54,7 @@ export const ModeloRiggado: FC<ModeloRiggadoProps> = ({
   humor,
   falando = false,
   olhar,
+  movimento,
   forma = 'base',
   velocidade = 1,
   tinta = '#ffffff',
@@ -74,7 +76,7 @@ export const ModeloRiggado: FC<ModeloRiggadoProps> = ({
     });
   }, [materiais, tinta, brilho]);
 
-  useAnimacaoRig({ modelo, raizRef, config, humor, falando, olhar, forma, velocidade });
+  useAnimacaoRig({ modelo, raizRef, config, humor, falando, olhar, forma, velocidade, movimento });
 
   return (
     <group ref={raizRef}>

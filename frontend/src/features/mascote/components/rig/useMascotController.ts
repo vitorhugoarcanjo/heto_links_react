@@ -1,12 +1,18 @@
 // Caminho: frontend/src/features/mascote/components/rig/useMascotController.ts
-import { useRef, type MutableRefObject } from 'react';
+import { useContext, useRef, type MutableRefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { MascotControlInput, RigAnimationTargets } from './types';
+import { ContextoArraste } from './contextoArraste';
 
 function damp(current: number, target: number, speed: number, dt: number): number {
   return THREE.MathUtils.lerp(current, target, 1 - Math.exp(-speed * dt));
 }
+
+const DURACAO_POUSO = 0.55;
+const limitar = (v: number) => Math.max(-1, Math.min(1, v));
+/** Reage já com pouco movimento e satura suave */
+const curva = (v: number) => Math.sign(v) * Math.pow(Math.abs(limitar(v)), 0.6);
 
 export function useMascotController(
   targetsRef: MutableRefObject<RigAnimationTargets>,
@@ -14,6 +20,20 @@ export function useMascotController(
 ): void {
   const live = useRef(input);
   live.current = input;
+
+  // arraste vindo do MascoteCena3D (null = sem arraste, nada muda)
+  const arraste = useContext(ContextoArraste);
+  const arrasteRef = useRef(arraste);
+  arrasteRef.current = arraste;
+  const voo = useRef({
+    ativo: false,
+    vx: 0,
+    vy: 0,
+    fase: 0,
+    peso: 0,
+    pouso: 0,
+    escala: null as number | null,
+  });
 
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
@@ -29,6 +49,34 @@ export function useMascotController(
 
     const r = targetsRef.current;
     if (!r.root) return;
+
+    // ---- arraste: velocidade suavizada, fase da batida e peso da mistura ----
+    const cfgArraste = arrasteRef.current;
+    const mov = cfgArraste?.movimento.current;
+    const intens = cfgArraste?.intensidade ?? 1;
+    const estilo = cfgArraste?.estilo ?? 'bater';
+    const v = voo.current;
+    const arrastando = Boolean(mov?.ativo);
+    if (arrastando !== v.ativo) {
+      v.ativo = arrastando;
+      if (!arrastando) v.pouso = DURACAO_POUSO;
+    }
+    const kMov = 1 - Math.exp(-10 * dt);
+    v.vx += ((arrastando && mov ? mov.vx : 0) - v.vx) * kMov;
+    v.vy += ((arrastando && mov ? mov.vy : 0) - v.vy) * kMov;
+    v.peso += ((arrastando ? 1 : 0) - v.peso) * (1 - Math.exp(-12 * dt));
+    const rapidez = Math.min(1, Math.hypot(v.vx, v.vy));
+    if (arrastando) {
+      const hz = estilo === 'voar' ? 1.5 + 2 * rapidez : 2 + 4 * rapidez;
+      v.fase += dt * Math.PI * 2 * hz;
+    }
+    v.pouso = Math.max(0, v.pouso - dt);
+    const peso = v.peso;
+    const subindo = Math.max(0, -v.vy);
+    const descendo = Math.max(0, v.vy);
+    const progPouso = 1 - v.pouso / DURACAO_POUSO;
+    const achatar =
+      v.pouso > 0 ? -0.12 * Math.sin(progPouso * Math.PI * 2) * (1 - progPouso) * intens : 0;
 
     // Intensidade sutil baseada no contexto da persona/IA (sem alterar comportamento base)
     const energiaExtra = iaContexto?.formaAtiva && iaContexto.formaAtiva !== 'base' ? 1.08 : 1;
@@ -86,19 +134,59 @@ export function useMascotController(
         break;
     }
 
-    const respiracao = Math.sin(t * 2.2) * 0.008;
-    r.root.position.y = damp(r.root.position.y, 0.05 + alturaExtra + respiracao, 11, dt);
-    r.root.position.x = damp(r.root.position.x, tremorX, 24, dt);
-    r.root.rotation.z = damp(r.root.rotation.z, inclinacaoZ, 9, dt);
-    const giroY = h === 'tonto' || h === 'zonzo' ? Math.sin(t * 8) * 0.25 : o.x * 0.08;
-    r.root.rotation.y = damp(r.root.rotation.y, giroY, 9, dt);
+    // voo: ZYX = pitch, depois vira para a direção, depois deita no plano da tela
+    const ordem = estilo === 'voar' ? 'ZYX' : 'XYZ';
+    if (r.root.rotation.order !== ordem) r.root.rotation.order = ordem;
 
-    const nextScale = damp(r.root.scale.x, escala * 1.04, 10, dt);
-    r.root.scale.setScalar(nextScale);
+    const respiracao = Math.sin(t * 2.2) * 0.008;
+    const bobVoo =
+      estilo === 'voar'
+        ? 0.03 * Math.sin(v.fase) * (1 - 0.5 * rapidez)
+        : -0.04 * Math.sin(v.fase) * (1 - descendo);
+    r.root.position.y = damp(
+      r.root.position.y,
+      0.05 + alturaExtra + respiracao + peso * (0.12 + bobVoo) * intens,
+      11,
+      dt
+    );
+    r.root.position.x = damp(r.root.position.x, tremorX, 24, dt);
+    // arraste: o corpo inclina (Z negativo = topo para a direita) e vira (Y positivo = rosto para a direita)
+    const inclinaMax = estilo === 'voar' ? 1.25 : 0.5;
+    r.root.rotation.z = damp(
+      r.root.rotation.z,
+      inclinacaoZ * (1 - peso) - curva(v.vx) * inclinaMax * intens,
+      9,
+      dt
+    );
+    const giroY = h === 'tonto' || h === 'zonzo' ? Math.sin(t * 8) * 0.25 : o.x * 0.08;
+    const giroMax = estilo === 'voar' ? 1.0 : 0.9;
+    r.root.rotation.y = damp(
+      r.root.rotation.y,
+      giroY * (1 - peso) + curva(v.vx) * giroMax * intens,
+      12,
+      dt
+    );
+    // voo: inclina para a frente ao acelerar/mergulhar e para trás ao subir
+    const pitch =
+      estilo === 'voar'
+        ? 0.15 * rapidez + 0.5 * descendo - 0.25 * subindo
+        : 0.1 * descendo - 0.05 * subindo;
+    r.root.rotation.x = damp(r.root.rotation.x, peso * pitch * intens, 9, dt);
+
+    // escala guardada à parte: o achatar do pouso não pode voltar para dentro do damp
+    if (v.escala === null) v.escala = r.root.scale.x;
+    v.escala = damp(v.escala, escala * 1.04, 10, dt);
+    r.root.scale.set(
+      v.escala * (1 - achatar),
+      v.escala * (1 + achatar),
+      v.escala * (1 - achatar)
+    );
 
     if (r.head) {
       const aceno = fala ? Math.sin(t * 14) * 0.06 : 0;
-      const cabecaX = h === 'dormindo' ? 0.22 : aceno + o.y * 0.2;
+      const cabecaX =
+        (h === 'dormindo' ? 0.22 : aceno + o.y * 0.2) -
+        (estilo === 'voar' ? 0.6 * peso * Math.abs(curva(v.vx)) * intens : 0);
       const cabecaZ =
         h === 'tonto' || h === 'zonzo'
           ? Math.sin(t * 7) * 0.16
@@ -142,10 +230,37 @@ export function useMascotController(
         alvoDirX -= Math.sin(t * 10) * 0.12;
       }
 
-      r.leftArm.rotation.z = damp(r.leftArm.rotation.z, alvoEsqZ, 11, dt);
-      r.rightArm.rotation.z = damp(r.rightArm.rotation.z, alvoDirZ, 11, dt);
-      r.leftArm.rotation.x = damp(r.leftArm.rotation.x, alvoEsqX, 11, dt);
-      r.rightArm.rotation.x = damp(r.rightArm.rotation.x, alvoDirX, 11, dt);
+      if (peso > 0.001) {
+        // Z negativo no braço esquerdo = para fora/cima; X positivo = para trás
+        let voEsqZ: number;
+        let voDirZ: number;
+        let voX: number;
+        if (estilo === 'voar') {
+          const ondula = Math.sin(v.fase) * 0.06;
+          const abertura = 0.22 + 0.2 * (1 - rapidez);
+          voEsqZ = -abertura - ondula;
+          voDirZ = abertura + ondula;
+          voX = (0.12 + 0.95 * rapidez) * intens;
+        } else {
+          const centro = 1.3 + 0.3 * descendo;
+          const amplitude = (0.7 + 0.3 * rapidez) * (1 - 0.8 * descendo) * intens;
+          const bater = centro + amplitude * Math.sin(v.fase);
+          voEsqZ = -bater;
+          voDirZ = bater;
+          voX = -0.12;
+        }
+        alvoEsqZ += (voEsqZ - alvoEsqZ) * peso;
+        alvoDirZ += (voDirZ - alvoDirZ) * peso;
+        alvoEsqX += (voX - alvoEsqX) * peso;
+        alvoDirX += (voX - alvoDirX) * peso;
+      }
+
+      // ao arrastar os braços reagem mais rápido: senão o filtro engole a batida
+      const velBraco = 11 + 25 * peso;
+      r.leftArm.rotation.z = damp(r.leftArm.rotation.z, alvoEsqZ, velBraco, dt);
+      r.rightArm.rotation.z = damp(r.rightArm.rotation.z, alvoDirZ, velBraco, dt);
+      r.leftArm.rotation.x = damp(r.leftArm.rotation.x, alvoEsqX, velBraco, dt);
+      r.rightArm.rotation.x = damp(r.rightArm.rotation.x, alvoDirX, velBraco, dt);
     }
 
     if (r.leftLeg && r.rightLeg) {
@@ -153,8 +268,21 @@ export function useMascotController(
         h === 'animado' || h === 'feliz' || h === 'clicado'
           ? Math.sin(t * 8.5) * 0.15
           : Math.sin(t * 2.2) * 0.02;
-      r.leftLeg.rotation.x = damp(r.leftLeg.rotation.x, balancoPerna, 11, dt);
-      r.rightLeg.rotation.x = damp(r.rightLeg.rotation.x, -balancoPerna, 11, dt);
+      // arraste: pernas para trás (X positivo), soltas e balançando com atraso em relação aos braços
+      const solta = Math.sin(v.fase - 1.1);
+      const voPernaEsq =
+        (estilo === 'voar'
+          ? 0.12 + 0.4 * rapidez + 0.1 * (1 - rapidez) * solta
+          : 0.25 + 0.18 * subindo * solta) * intens;
+      const voPernaDir =
+        (estilo === 'voar'
+          ? 0.1 + 0.36 * rapidez - 0.1 * (1 - rapidez) * solta
+          : 0.18 - 0.18 * subindo * solta) * intens;
+      const alvoPernaEsq = balancoPerna + (voPernaEsq - balancoPerna) * peso;
+      const alvoPernaDir = -balancoPerna + (voPernaDir + balancoPerna) * peso;
+      const velPerna = 11 + 20 * peso;
+      r.leftLeg.rotation.x = damp(r.leftLeg.rotation.x, alvoPernaEsq, velPerna, dt);
+      r.rightLeg.rotation.x = damp(r.rightLeg.rotation.x, alvoPernaDir, velPerna, dt);
     }
 
     if (r.mouth) {

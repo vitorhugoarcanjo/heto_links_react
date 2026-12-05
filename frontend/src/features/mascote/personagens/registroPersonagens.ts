@@ -1,5 +1,6 @@
 // Caminho: frontend/src/features/mascote/personagens/registroPersonagens.ts
 import type { ComponentType } from 'react';
+import type { RefMovimento } from './glb/tiposRig';
 import sanguiniusGlbUrl from './sanguinius/Sanguinius.glb?url';
 import type {
   MascoteHumor,
@@ -49,6 +50,8 @@ export interface MascotePersonagem3DProps {
   falando?: boolean;
   olhar: { x: number; y: number };
   glbUrl?: string;
+  /** Movimento do arraste (ref, sem re-render). Opcional: bonecos antigos ignoram. */
+  movimento?: RefMovimento;
 }
 
 export interface FormaPersonagemConfig {
@@ -69,6 +72,10 @@ export interface DefinicaoPersonagemSaaS {
   glbUrl?: string;
   /** Tamanho do boneco no widget. Sem valor, usa o padrão (1.38). */
   escalaWidget?: number;
+  /** Força do movimento ao arrastar (bonecos feitos com RigBase). Padrão 1. */
+  intensidadeArraste?: number;
+  /** 'bater' = bate os braços como asas (padrão); 'voar' = postura de voo, braços para trás e corpo inclinado */
+  estiloArraste?: 'bater' | 'voar';
   componente3D?: ComponentType<MascotePersonagem3DProps>;
   estiloIa: string;
   humoresPreferidos: readonly MascoteHumor[];
@@ -137,6 +144,7 @@ export const REGISTRO_PERSONAGENS: Record<string, DefinicaoPersonagemSaaS> = {
     id: 'goku',
     nome: 'Goku',
     titulo: 'Guerreiro Saiyajin',
+    estiloArraste: 'voar',
     descricao:
       'Use Ctrl + Seta pra Cima/Baixo para transformar entre Base, SSJ1..4, Blue e UI.',
     componente3D: Goku3D as ComponentType<MascotePersonagem3DProps>,

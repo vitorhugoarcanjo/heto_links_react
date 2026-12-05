@@ -19,6 +19,7 @@ import type {
 import { useTypingMood } from '../hooks/interacoes/useTypingMood';
 import { useTelaEMouseReacoes } from '../hooks/interacoes/useTelaEMouseReacoes';
 import { useDraggablePosition } from '../hooks/interacoes/useDraggablePosition';
+import { useMovimentoArraste } from '../hooks/interacoes/useMovimentoArraste';
 import { useMascoteMensagens } from '../hooks/interacoes/useMascoteMensagens';
 import { useFiscalMonitor } from '../hooks/interacoes/useFiscalMonitor';
 import { useMascoteIa } from '../hooks/ia/useMascoteIa';
@@ -453,6 +454,10 @@ export const MascoteWidget: React.FC = () => {
     onSalvarPosicao: handleSalvarPosicao,
   });
 
+  // velocidade do arraste para o rig (ref: não re-renderiza a cada pixel)
+  const { movimentoRef, iniciarArraste, moverArraste, finalizarArraste } =
+    useMovimentoArraste();
+
   const { olhar } = useTelaEMouseReacoes({
     ativo: prefs.ativo,
     minimizado: prefs.minimizado,
@@ -611,12 +616,26 @@ export const MascoteWidget: React.FC = () => {
     } else {
       alvoPointerDownRef.current = null;
     }
+    if (e.button === 0 && !alvo.closest('button, a, .mascote-acoes')) {
+      iniciarArraste(e);
+    }
     handlePointerDown(e);
+  };
+
+  const onPointerMoveRaiz = (e: React.PointerEvent<HTMLDivElement>) => {
+    moverArraste(e);
+    handlePointerMove(e);
+  };
+
+  const onPointerCancelRaiz = (e: React.PointerEvent<HTMLDivElement>) => {
+    finalizarArraste();
+    handlePointerCancel(e);
   };
 
   const onPointerUpRaiz = (e: React.PointerEvent<HTMLDivElement>) => {
     const alvo = alvoPointerDownRef.current;
     alvoPointerDownRef.current = null;
+    finalizarArraste();
     handlePointerUp(e);
 
     if (e.button !== 0 || !alvo || foiArrastado()) return;
@@ -770,9 +789,9 @@ export const MascoteWidget: React.FC = () => {
         ref={elementoRef}
         style={estiloPosicao}
         onPointerDown={onPointerDownRaiz}
-        onPointerMove={handlePointerMove}
+        onPointerMove={onPointerMoveRaiz}
         onPointerUp={onPointerUpRaiz}
-        onPointerCancel={handlePointerCancel}
+        onPointerCancel={onPointerCancelRaiz}
         className={`mascote-flutuante mascote-box-${humorBase} ${
           modoDesktop ? 'mascote-desktop-root' : ''
         } ${arrastando ? 'mascote-arrastando' : ''}`}
@@ -848,6 +867,7 @@ export const MascoteWidget: React.FC = () => {
               size={136}
               falando={falando}
               olhar={olhar}
+              movimento={movimentoRef}
             />
           </div>
 
