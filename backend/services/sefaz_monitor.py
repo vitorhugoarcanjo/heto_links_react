@@ -1,3 +1,6 @@
+# backend/services/sefaz_monitor.py
+"""Monitoramento em background para endpoints SEFAZ (NF-e/NFC-e) e NFS-e."""
+
 from __future__ import annotations
 
 from collections import deque
@@ -18,6 +21,7 @@ _STOP_EVENT = threading.Event()
 _ULTIMA_EXECUCAO: str | None = None
 _SERVICOS_ESTADO: dict[str, dict[str, Any]] = {}
 _HISTORICO: deque[dict[str, Any]] = deque(maxlen=60)
+_ULTIMO_ALERTA_MASCOTE: dict[str, float] = {}
 
 _ENDPOINTS_SEFAZ_PADRAO: dict[str, str] = {
     "SP": "https://nfe.fazenda.sp.gov.br/ws/nfestatusservico4.asmx",
@@ -131,6 +135,32 @@ def _carregar_alvos() -> list[dict[str, str]]:
     return alvos
 
 
+def _preparar_materiais_pfx(
+    pfx_path: str, pfx_senha: str
+) -> tuple[bytes | None, bytes | None]:
+    if not pfx_path or not os.path.isfile(pfx_path):
+        return None, None
+    try:
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.serialization.pkcs12 import load_key_and_certificates
+
+        with open(pfx_path, "rb") as fh:
+            pfx_bytes = fh.read()
+        senha_bytes = pfx_senha.encode("utf-8") if pfx_senha else None
+        chave, cert, _ = load_key_and_certificates(pfx_bytes, senha_bytes)
+        if not chave or not cert:
+            return None, None
+        cert_pem = cert.public_bytes(serialization.Encoding.PEM)
+        key_pem = chave.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.TraditionalOpenSSL,
+            serialization.EncryptionAlgorithm.NoEncryption(),
+        )
+        return cert_pem, key_pem
+    except Exception:
+        return None, None
+
+
 def _abrir_url_com_fallback_ssl(
     req: urllib.request.Request,
     timeout_s: int,
@@ -149,7 +179,11 @@ def _abrir_url_com_fallback_ssl(
 
 
 def _sondar_endpoint(
-    alvo: dict[str, str], timeout_s: int, pfx_path: str, pfx_senha: str
+    alvo: dict[str, str],
+    timeout_s: int,
+    cert_pem: bytes | None,
+    key_pem: bytes | None,
+    permitir_fallback_ssl: bool,
 ) -> dict[str, Any]:
     url = alvo["url"]
     inicio = time.perf_counter()
@@ -159,32 +193,15 @@ def _sondar_endpoint(
     usar_soap = False
 
     try:
-        if pfx_path and os.path.isfile(pfx_path) and alvo["categoria"] == "sefaz":
-            try:
-                from cryptography.hazmat.primitives import serialization
-                from cryptography.hazmat.primitives.serialization.pkcs12 import load_key_and_certificates
-
-                with open(pfx_path, "rb") as fh:
-                    pfx_bytes = fh.read()
-                senha_bytes = pfx_senha.encode("utf-8") if pfx_senha else None
-                chave, cert, _ = load_key_and_certificates(pfx_bytes, senha_bytes)
-                if chave and cert:
-                    with tempfile.NamedTemporaryFile(delete=False, suffix=".pem") as fc:
-                        fc.write(cert.public_bytes(serialization.Encoding.PEM))
-                        temp_cert = fc.name
-                    with tempfile.NamedTemporaryFile(delete=False, suffix=".pem") as fk:
-                        fk.write(
-                            chave.private_bytes(
-                                serialization.Encoding.PEM,
-                                serialization.PrivateFormat.TraditionalOpenSSL,
-                                serialization.EncryptionAlgorithm.NoEncryption(),
-                            )
-                        )
-                        temp_key = fk.name
-                    ctx.load_cert_chain(certfile=temp_cert, keyfile=temp_key)
-                    usar_soap = True
-            except Exception:
-                usar_soap = False
+        if cert_pem and key_pem and alvo["categoria"] == "sefaz":
+            with tempfile.NamedTemporaryFile(delete=False, suffix=".pem") as fc:
+                fc.write(cert_pem)
+                temp_cert = fc.name
+            with tempfile.NamedTemporaryFile(delete=False, suffix=".pem") as fk:
+                fk.write(key_pem)
+                temp_key = fk.name
+            ctx.load_cert_chain(certfile=temp_cert, keyfile=temp_key)
+            usar_soap = True
 
         if usar_soap:
             req = urllib.request.Request(
@@ -207,7 +224,7 @@ def _sondar_endpoint(
             req,
             timeout_s=timeout_s,
             ctx_padrao=ctx,
-            permitir_fallback_ssl=(alvo["categoria"] == "sefaz"),
+            permitir_fallback_ssl=(permitir_fallback_ssl and alvo["categoria"] == "sefaz"),
         )
         with resp:
             latencia_ms = int((time.perf_counter() - inicio) * 1000)
@@ -219,7 +236,7 @@ def _sondar_endpoint(
             if cstat_107:
                 detalhe = "cStat 107 (Serviço em Operação)"
             elif usou_fallback_ssl:
-                detalhe = f"HTTP {status_http} (cadeia SSL SEFAZ)"
+                detalhe = f"HTTP {status_http} (fallback SSL SEFAZ)"
             else:
                 detalhe = f"HTTP {status_http}"
 
@@ -305,11 +322,21 @@ def executar_verificacao_agora() -> dict[str, Any]:
     timeout_s = _env_int("SEFAZ_TIMEOUT_SECONDS", 8, minimo=2)
     pfx_path = _env_str("SEFAZ_CERT_PFX_PATH")
     pfx_senha = _env_str("SEFAZ_CERT_PFX_PASSWORD")
+    permitir_fallback_ssl = _env_bool("SEFAZ_ALLOW_INSECURE_SSL", True)
     alvos = _carregar_alvos()
+    cert_pem, key_pem = _preparar_materiais_pfx(pfx_path, pfx_senha)
 
     resultados: list[dict[str, Any]] = []
     for alvo in alvos:
-        resultados.append(_sondar_endpoint(alvo, timeout_s, pfx_path, pfx_senha))
+        resultados.append(
+            _sondar_endpoint(
+                alvo,
+                timeout_s=timeout_s,
+                cert_pem=cert_pem,
+                key_pem=key_pem,
+                permitir_fallback_ssl=permitir_fallback_ssl,
+            )
+        )
 
     agora_iso = datetime.now(timezone.utc).isoformat()
     with _MONITOR_LOCK:
@@ -364,8 +391,13 @@ def obter_status_fiscal() -> dict[str, Any]:
     }
 
 
+def _tem_servicos_carregados() -> bool:
+    with _MONITOR_LOCK:
+        return bool(_SERVICOS_ESTADO)
+
+
 def _loop_background() -> None:
-    if not _SERVICOS_ESTADO:
+    if not _tem_servicos_carregados():
         try:
             executar_verificacao_agora()
         except Exception:
@@ -393,3 +425,50 @@ def iniciar_monitor_background() -> None:
         _THREAD_INICIADA = True
         t = threading.Thread(target=_loop_background, name="sefaz-monitor-worker", daemon=True)
         t.start()
+
+
+def obter_alertas_mascote(cooldown_segundos: int | None = None) -> list[dict[str, Any]]:
+    """Retorna alertas deduplicados e com cooldown para serviços fora, instáveis ou lentos."""
+    cooldown_s = max(
+        10,
+        int(
+            cooldown_segundos
+            if cooldown_segundos is not None
+            else _env_int("SEFAZ_ALERT_COOLDOWN_SECONDS", 600, minimo=30)
+        ),
+    )
+    agora = time.monotonic()
+    status = obter_status_fiscal()
+    alertas: list[dict[str, Any]] = []
+
+    with _MONITOR_LOCK:
+        for srv in status.get("servicos", []):
+            estado = str(srv.get("estado") or "online")
+            if estado not in ("fora", "instavel", "lento"):
+                continue
+
+            srv_id = str(srv.get("id") or srv.get("codigo") or "")
+            if not srv_id:
+                continue
+
+            chave_alerta = f"{srv_id}:{estado}"
+            ultimo = _ULTIMO_ALERTA_MASCOTE.get(chave_alerta, 0.0)
+            if agora - ultimo < cooldown_s:
+                continue
+
+            _ULTIMO_ALERTA_MASCOTE[chave_alerta] = agora
+            alertas.append(
+                {
+                    "id": srv_id,
+                    "codigo": srv.get("codigo"),
+                    "nome": srv.get("nome"),
+                    "categoria": srv.get("categoria"),
+                    "estado": estado,
+                    "detalhe": srv.get("detalhe") or "",
+                    "contingencia": srv.get("contingencia") or "",
+                    "url": srv.get("url") or "",
+                    "cooldown_segundos": cooldown_s,
+                }
+            )
+
+    return alertas

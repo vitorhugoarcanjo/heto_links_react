@@ -1,4 +1,4 @@
-/* mascote.css */
+/* Caminho: frontend/src/features/mascote/components/mascote.css */
 html,
 body,
 #root {
@@ -101,11 +101,15 @@ body,
   transition: transform 180ms ease;
 }
 
+.mascote-balao-wrap:hover .mascote-balao {
+  border-color: rgba(248, 250, 252, 0.65);
+}
+
 .mascote-balao {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   padding: 8px 12px;
   border-radius: 16px 16px 16px 4px;
   background: rgba(15, 23, 42, 0.92);
@@ -116,6 +120,12 @@ body,
   border: 1.5px solid rgba(148, 163, 184, 0.38);
   box-shadow: 0 8px 20px rgba(2, 6, 23, 0.42);
   backdrop-filter: blur(8px);
+  box-sizing: border-box;
+}
+
+.mascote-balao-texto {
+  display: block;
+  word-break: break-word;
 }
 
 .mascote-balao-tag {
@@ -128,6 +138,35 @@ body,
   border-radius: 999px;
   background: rgba(148, 163, 184, 0.2);
   color: #e2e8f0;
+}
+
+.mascote-balao-origem-ia .mascote-balao {
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+.mascote-balao-origem-ia .mascote-balao-tag {
+  background: rgba(56, 189, 248, 0.22);
+  color: #bae6fd;
+}
+
+.mascote-balao-link {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(248, 250, 252, 0.16);
+  border: 1px solid rgba(248, 250, 252, 0.34);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  text-decoration: none;
+  line-height: 1.3;
+  transition: background 140ms ease, transform 140ms ease;
+}
+
+.mascote-balao-link:hover {
+  background: rgba(248, 250, 252, 0.28);
+  transform: translateY(-1px);
 }
 
 .mascote-balao-alerta .mascote-balao {

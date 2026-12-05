@@ -1,0 +1,7 @@
+SANGUINIUS 3D
+
+Sanguinius.glb: modelo 3D texturizado gerado no TRELLIS gratuito a partir da referência do mascote. Malha com volume, frente, lados e costas.
+
+Modelo estático: ainda sem rigging e sem animações de voo/espadas. A fidelidade de detalhes finos é aproximada. Não substitui automaticamente o sprite sheet do aplicativo.
+
+Previa-3D.mp4: rotação de conferência fornecida pelo gerador; inclui visualização texturizada e de normais.

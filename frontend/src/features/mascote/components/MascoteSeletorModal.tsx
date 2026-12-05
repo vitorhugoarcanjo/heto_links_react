@@ -1,5 +1,10 @@
-import React from 'react';
+// Caminho: frontend/src/features/mascote/components/MascoteSeletorModal.tsx
+import React, { useMemo } from 'react';
 import { MascoteCena3D } from './MascoteCena3D';
+import {
+  listarDefinicoesPersonagens,
+  obterDefinicaoPersonagem,
+} from '../personagens/registroPersonagens';
 import {
   MASCOTE_PERSONAGENS,
   type FreezaFormaId,
@@ -9,13 +14,14 @@ import {
 } from '../types/mascote';
 import './mascote.css';
 
-interface MascoteSeletorModalProps {
+export interface MascoteSeletorModalProps {
   aberto: boolean;
   ativo: boolean;
   personagemAtual: MascotePersonagemId;
   formaGoku?: GokuFormaId;
   formaFreeza?: FreezaFormaId;
   formaSanguinius?: SanguiniusFormaId;
+  formasAtivas?: Partial<Record<MascotePersonagemId, string>>;
   onSelecionarPersonagem: (id: MascotePersonagemId) => void;
   onAlternarAtivo: (ativo: boolean) => void;
   onFechar: () => void;
@@ -30,11 +36,50 @@ export const MascoteSeletorModal: React.FC<MascoteSeletorModalProps> = ({
   formaGoku = 'base',
   formaFreeza = 'final',
   formaSanguinius = 'base',
+  formasAtivas,
   onSelecionarPersonagem,
   onAlternarAtivo,
   onFechar,
 }) => {
+  const personagens = useMemo(() => {
+    const doRegistro = listarDefinicoesPersonagens();
+    if (doRegistro.length > 0) {
+      return doRegistro.map((def) => ({
+        id: def.id,
+        nome: def.nome,
+        titulo: def.titulo,
+        descricao: def.descricao,
+        temFormas: Boolean(def.formas && def.formas.length > 0),
+      }));
+    }
+    return MASCOTE_PERSONAGENS.map((item) => ({
+      id: item.id,
+      nome: item.nome,
+      titulo: item.titulo,
+      descricao: item.descricao,
+      temFormas: false,
+    }));
+  }, []);
+
   if (!aberto) return null;
+
+  const resolverFormaCena = (id: MascotePersonagemId) => {
+    const customizada = formasAtivas?.[id];
+    const def = obterDefinicaoPersonagem(id);
+    const formaValida =
+      customizada && def?.formas?.some((f) => f.id === customizada) ? customizada : undefined;
+
+    return {
+      formaGoku:
+        id === 'goku' ? ((formaValida ?? formaGoku) as GokuFormaId) : formaGoku,
+      formaFreeza:
+        id === 'freeza' ? ((formaValida ?? formaFreeza) as FreezaFormaId) : formaFreeza,
+      formaSanguinius:
+        id === 'sanguinius'
+          ? ((formaValida ?? formaSanguinius) as SanguiniusFormaId)
+          : formaSanguinius,
+    };
+  };
 
   return (
     <div className="mascote-modal-backdrop" onClick={onFechar}>
@@ -59,8 +104,9 @@ export const MascoteSeletorModal: React.FC<MascoteSeletorModalProps> = ({
         </label>
 
         <div className="mascote-grid">
-          {MASCOTE_PERSONAGENS.map((item) => {
+          {personagens.map((item) => {
             const selecionado = item.id === personagemAtual;
+            const formas = resolverFormaCena(item.id);
             return (
               <button
                 key={item.id}
@@ -75,10 +121,10 @@ export const MascoteSeletorModal: React.FC<MascoteSeletorModalProps> = ({
                 <MascoteCena3D
                   personagem={item.id}
                   humor="digitando"
-                  formaGoku={formaGoku}
-                  formaFreeza={formaFreeza}
-                  formaSanguinius={formaSanguinius}
-                  size={76}
+                  formaGoku={formas.formaGoku}
+                  formaFreeza={formas.formaFreeza}
+                  formaSanguinius={formas.formaSanguinius}
+                  size={92}
                   olhar={OLHAR_PADRAO}
                 />
                 <strong>{item.nome}</strong>

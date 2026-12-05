@@ -1,4 +1,5 @@
-import { createContext } from 'react';
+// Caminho: frontend/src/context/ToastContext.tsx
+import { createContext, useContext } from 'react';
 import type { ToastTipo } from '../components/ui/Toast/Toast';
 
 export interface ToastContextValue {
@@ -10,3 +11,11 @@ export interface ToastContextValue {
 }
 
 export const ToastContext = createContext<ToastContextValue | null>(null);
+
+export function useToast(): ToastContextValue {
+  const ctx = useContext(ToastContext);
+  if (!ctx) {
+    throw new Error('useToast deve ser usado dentro de um ToastProvider');
+  }
+  return ctx;
+}

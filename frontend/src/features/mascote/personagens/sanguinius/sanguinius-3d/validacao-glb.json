@@ -1,0 +1,27 @@
+{
+  "valid_glb_header": true,
+  "version": 2,
+  "bytes": 2105668,
+  "sha256": "6cb2d64ce857cd002aafff590198c7eb685d8116199eb841e30eeb17fbe418ef",
+  "meshes": 1,
+  "materials": 1,
+  "images": 1,
+  "animations": 0,
+  "bounds": [
+    {
+      "min": [
+        -0.4315851032733917,
+        -0.5007125735282898,
+        -0.07575257867574692
+      ],
+      "max": [
+        0.4283196032047272,
+        0.5006750226020813,
+        0.2531902492046356
+      ],
+      "vertices": 15657
+    }
+  ],
+  "visual_review": "TRELLIS viewer loaded front, side and back; volumetric model with wings and two swords visible. Fine details approximate; no animation/rigging claimed.",
+  "provider": "TRELLIS community Hugging Face Space"
+}

@@ -1,3 +1,4 @@
+// Caminho: frontend/src/App.tsx
 import { useEffect, useState } from 'react';
 import { SidebarLayout } from './components/layout/SidebarLayout';
 import { ToastProvider } from './providers/ToastProvider';
@@ -8,6 +9,7 @@ import { SpedFiscalPage } from './features/fiscal/pages/SpedFiscalPage';
 import { MonitoramentoFiscalPage } from './features/fiscal/pages/MonitoramentoFiscalPage';
 import { useMonitoramentoFiscal } from './features/fiscal/hooks/monitoramentoFiscal/hooks';
 import { MascoteWidget } from './features/mascote';
+import { MascotePainelTeste } from './features/mascote/pages/MascotePainelTeste';
 import type { RotaMenu } from './types/navigation';
 
 const STORAGE_ROTA_KEY = 'busca_ajuda_rota_ativa_v1';
@@ -18,6 +20,7 @@ const ROTAS_VALIDAS: RotaMenu[] = [
   'preenchimento_nfe_nfce',
   'monitoramento_fiscal',
   'clientes',
+  'mascote_debug',
 ];
 
 const CONFIG_PADRAO: AppConfig = {
@@ -92,8 +95,9 @@ export function App() {
           throw new Error(`HTTP ${resposta.status}`);
         }
         const raw = (await resposta.json()) as Record<string, unknown>;
-        const dados = ((raw.data as Partial<AppConfig> | undefined) ??
-          (raw as Partial<AppConfig>));
+        const dados =
+          ((raw.data as Partial<AppConfig> | undefined) ??
+            (raw as Partial<AppConfig>));
 
         if (!ativo) return;
         setConfig({
@@ -145,6 +149,13 @@ export function App() {
         {rotaAtiva === 'sped_fiscal' && <SpedFiscalPage />}
         {rotaAtiva === 'preenchimento_nfe_nfce' && <PreenchimentoNfeNfcePage />}
         {rotaAtiva === 'monitoramento_fiscal' && <MonitoramentoFiscalPage />}
+        {rotaAtiva === 'mascote_debug' && (
+          <section className="sped-page">
+            <div className="sped-card">
+              <MascotePainelTeste />
+            </div>
+          </section>
+        )}
         {rotaAtiva === 'sped_contribuicoes' && (
           <section className="sped-page">
             <div className="sped-card">
@@ -162,8 +173,6 @@ export function App() {
           </section>
         )}
       </SidebarLayout>
-
-      <MascoteWidget />
     </ToastProvider>
   );
 }

@@ -1,0 +1,191 @@
+// frontend\src\features\mascote\hooks\interacoes\useTelaEMouseReacoes.ts
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import type { MascoteHumor, MascoteRajadaTipo } from '../../types/mascote';
+
+interface MouseGlobalPayload {
+  x?: number;
+  y?: number;
+  dx?: number;
+  dy?: number;
+  olharX?: number;
+  olharY?: number;
+  moveu?: boolean;
+}
+
+interface CliqueGlobalPayload {
+  button: number;
+  x: number;
+  y: number;
+  dentro: boolean;
+  relX: number;
+  relY: number;
+}
+
+interface MascoteDesktopBridge {
+  onMouseGlobal?: (cb: (payload: MouseGlobalPayload) => void) => () => void;
+  onCliqueGlobal?: (cb: (payload: CliqueGlobalPayload) => void) => () => void;
+}
+
+const obterBridge = () =>
+  (window as unknown as { mascoteDesktop?: MascoteDesktopBridge }).mascoteDesktop;
+
+const limitar = (valor: number) => Math.max(-1, Math.min(1, valor));
+
+export interface UseTelaEMouseReacoesParams {
+  ativo: boolean;
+  minimizado: boolean;
+  elementoRef: RefObject<HTMLElement | null>;
+  larguraFallback?: number;
+  alturaFallback?: number;
+  onAcordar: (duracaoMs?: number) => void;
+  onHumorInteracao: (humor: MascoteHumor, duracaoMs: number) => void;
+  onRajada: (tipo: MascoteRajadaTipo) => void;
+  onPulso: () => void;
+  onVariarFrase: () => void;
+}
+
+export function useTelaEMouseReacoes({
+  ativo,
+  minimizado,
+  elementoRef,
+  larguraFallback = 300,
+  alturaFallback = 285,
+  onAcordar,
+  onHumorInteracao,
+  onRajada,
+  onPulso,
+  onVariarFrase,
+}: UseTelaEMouseReacoesParams) {
+  const [olhar, setOlhar] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+
+  const cliquesForaRef = useRef<number[]>([]);
+  const inversoesMouseRef = useRef<number[]>([]);
+  const ultimaDirXRef = useRef<number>(0);
+  const zonzoLivreEmRef = useRef<number>(0);
+
+  const registrarMovimentoMouse = useCallback(
+    (dx: number, olharX: number, olharY: number, moveu: boolean) => {
+      setOlhar({ x: olharX, y: olharY });
+      if (!moveu) return;
+
+      onAcordar(2200);
+
+      const agora = Date.now();
+      const dirX = Math.abs(dx) >= 18 ? Math.sign(dx) : 0;
+
+      if (dirX !== 0 && ultimaDirXRef.current !== 0 && dirX !== ultimaDirXRef.current) {
+        inversoesMouseRef.current.push(agora);
+      }
+      if (dirX !== 0) {
+        ultimaDirXRef.current = dirX;
+      }
+
+      inversoesMouseRef.current = inversoesMouseRef.current.filter((t) => agora - t <= 1000);
+
+      if (inversoesMouseRef.current.length >= 4 && agora >= zonzoLivreEmRef.current) {
+        inversoesMouseRef.current = [];
+        zonzoLivreEmRef.current = agora + 5000;
+        onVariarFrase();
+        onHumorInteracao('zonzo', 2600);
+      }
+    },
+    [onAcordar, onHumorInteracao, onVariarFrase]
+  );
+
+  // Movimento do mouse (Electron global ou janela web)
+  useEffect(() => {
+    if (!ativo || minimizado) return;
+
+    const bridge = obterBridge();
+    if (bridge?.onMouseGlobal) {
+      return bridge.onMouseGlobal((payload) => {
+        registrarMovimentoMouse(
+          payload.dx ?? 0,
+          payload.olharX ?? 0,
+          payload.olharY ?? 0,
+          Boolean(payload.moveu)
+        );
+      });
+    }
+
+    let ultimoClientX: number | null = null;
+    const aoMouseMoveWeb = (e: MouseEvent) => {
+      const rect = elementoRef.current?.getBoundingClientRect();
+      const cx = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+      const cy = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
+      const ox = limitar((e.clientX - cx) / 220);
+      const oy = limitar((e.clientY - cy) / 220);
+      const dx = ultimoClientX === null ? 0 : e.clientX - ultimoClientX;
+      ultimoClientX = e.clientX;
+      registrarMovimentoMouse(dx, Number(ox.toFixed(2)), Number(oy.toFixed(2)), true);
+    };
+
+    window.addEventListener('mousemove', aoMouseMoveWeb, { passive: true });
+    return () => window.removeEventListener('mousemove', aoMouseMoveWeb);
+  }, [ativo, elementoRef, minimizado, registrarMovimentoMouse]);
+
+  // Cliques na tela fora do boneco (Electron global + clique fora no modo web)
+  useEffect(() => {
+    if (!ativo || minimizado) return;
+
+    const processarCliqueFora = (button: number, relX: number, relY: number) => {
+      const agora = Date.now();
+      cliquesForaRef.current = cliquesForaRef.current.filter((t) => agora - t <= 1500);
+      cliquesForaRef.current.push(agora);
+
+      onAcordar(2000);
+
+      const largura = window.innerWidth || larguraFallback;
+      const altura = window.innerHeight || alturaFallback;
+      setOlhar({
+        x: Number(limitar((relX - largura / 2) / 240).toFixed(2)),
+        y: Number(limitar((relY - altura / 2) / 240).toFixed(2)),
+      });
+
+      if (button === 2) {
+        onHumorInteracao('pensando', 1300);
+        return;
+      }
+
+      if (cliquesForaRef.current.length >= 6) {
+        cliquesForaRef.current = [];
+        onVariarFrase();
+        onHumorInteracao('animado', 1800);
+        onRajada('confete');
+        onPulso();
+      }
+    };
+
+    const bridge = obterBridge();
+    if (bridge?.onCliqueGlobal) {
+      return bridge.onCliqueGlobal((payload) => {
+        if (payload.dentro) return;
+        processarCliqueFora(payload.button, payload.relX, payload.relY);
+      });
+    }
+
+    const aoPointerDownForaWeb = (e: PointerEvent) => {
+      const alvo = e.target as Node | null;
+      if (elementoRef.current && alvo && elementoRef.current.contains(alvo)) {
+        return;
+      }
+      processarCliqueFora(e.button, e.clientX, e.clientY);
+    };
+
+    window.addEventListener('pointerdown', aoPointerDownForaWeb, { passive: true });
+    return () => window.removeEventListener('pointerdown', aoPointerDownForaWeb);
+  }, [
+    alturaFallback,
+    ativo,
+    elementoRef,
+    larguraFallback,
+    minimizado,
+    onAcordar,
+    onHumorInteracao,
+    onPulso,
+    onRajada,
+    onVariarFrase,
+  ]);
+
+  return { olhar, setOlhar };
+}

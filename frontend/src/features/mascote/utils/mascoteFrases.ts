@@ -1,5 +1,7 @@
 import type { MascoteHumor, MascotePersonagemId } from '../types/mascote';
 
+const LIMITE_FRASE_DINAMICA = 140;
+
 export const FRASES_POR_HUMOR: Record<MascoteHumor, readonly string[]> = {
   doidao: [
     'CALMA AÍ! VAI DERRETER O TECLADO!',
@@ -81,9 +83,8 @@ export const FRASES_POR_HUMOR: Record<MascoteHumor, readonly string[]> = {
   ],
 };
 
-const FALAS_PERSONAGEM: Record<
-  MascotePersonagemId,
-  Partial<Record<MascoteHumor, readonly string[]>>
+const FALAS_PERSONAGEM: Partial<
+  Record<MascotePersonagemId, Partial<Record<MascoteHumor, readonly string[]>>>
 > = {
   goku: {
     digitando: ['Tô concentrado no treino aqui!', 'Senti um ki bom nesse código!'],
@@ -344,14 +345,59 @@ const FALAS_PERSONAGEM: Record<
   },
 };
 
+export interface FraseDinamicaItem {
+  humor?: string;
+  texto?: string;
+}
+
+const frasesExtrasPorPersonagem: Partial<
+  Record<MascotePersonagemId, Partial<Record<MascoteHumor, string[]>>>
+> = {};
+
 const ultimaFrase: Record<string, string> = {};
+
+function normalizarHumorDinamico(rawHumor: unknown): MascoteHumor {
+  const limpo = typeof rawHumor === 'string' ? rawHumor.trim().toLowerCase() : '';
+  if (!limpo || limpo === 'normal') return 'digitando';
+  if (Object.prototype.hasOwnProperty.call(FRASES_POR_HUMOR, limpo)) {
+    return limpo as MascoteHumor;
+  }
+  return 'digitando';
+}
+
+export function registrarFrasesDinamicasPersonagem(
+  personagem: MascotePersonagemId,
+  itens: readonly FraseDinamicaItem[]
+): void {
+  const mapa: Partial<Record<MascoteHumor, string[]>> = {};
+  const vistosGlobais = new Set<string>();
+
+  for (const item of itens) {
+    if (!item || typeof item.texto !== 'string') continue;
+    const texto = item.texto.replace(/\s+/g, ' ').trim().slice(0, LIMITE_FRASE_DINAMICA);
+    if (!texto) continue;
+
+    const chaveTexto = texto.toLowerCase();
+    if (vistosGlobais.has(chaveTexto)) continue;
+    vistosGlobais.add(chaveTexto);
+
+    const humor = normalizarHumorDinamico(item.humor);
+    const lista = mapa[humor] ?? [];
+    lista.push(texto);
+    mapa[humor] = lista;
+  }
+
+  frasesExtrasPorPersonagem[personagem] = mapa;
+}
 
 export function escolherFrase(
   humor: MascoteHumor,
   personagem?: MascotePersonagemId
 ): string {
   const especiais = personagem ? FALAS_PERSONAGEM[personagem]?.[humor] : undefined;
-  const opcoes = especiais && especiais.length > 0 ? especiais : FRASES_POR_HUMOR[humor];
+  const extras = personagem ? frasesExtrasPorPersonagem[personagem]?.[humor] : undefined;
+  const base = especiais && especiais.length > 0 ? especiais : FRASES_POR_HUMOR[humor];
+  const opcoes = extras && extras.length > 0 ? [...base, ...extras] : base;
   if (opcoes.length === 1) return opcoes[0] ?? '';
 
   const chave = `${personagem ?? 'geral'}:${humor}`;

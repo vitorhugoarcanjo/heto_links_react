@@ -1,0 +1,23 @@
+{
+  "status": "blocked_billing_before_upload_or_generation",
+  "provider": "fal",
+  "account_name": "Eryki Thomaz",
+  "endpoint_id": "fal-ai/hunyuan-3d/v3.1/pro/image-to-3d",
+  "decision_id": "520522c6-bc77-44bf-aa70-125e159a56ce",
+  "source": "referencia-upload.jpg",
+  "source_bytes": 62340,
+  "planned_input": {
+    "generate_type": "Normal",
+    "enable_pbr": true,
+    "face_count": 500000
+  },
+  "request_id": null,
+  "repairs_used": 0,
+  "note": "Nenhuma geração 3D enviada. Conta informada sem capacidade de pagar gerações; uso gratuito listado não inclui modelos 3D.",
+  "pricing": {
+    "unit_price_usd": 0.02,
+    "unit": "units",
+    "total_usd": null,
+    "reason": "A API informou tarifa por unidade, sem quantidade de unidades faturáveis para esta configuração."
+  }
+}

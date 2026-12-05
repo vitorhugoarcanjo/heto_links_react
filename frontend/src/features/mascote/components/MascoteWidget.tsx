@@ -1,27 +1,29 @@
+// Caminho: frontend/src/features/mascote/components/MascoteWidget.tsx
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MascoteSeletorModal } from './MascoteSeletorModal';
 import { MascoteCena3D } from './MascoteCena3D';
-import { MascoteEfeitos } from './MascoteEfeitos';
-import {
-  FREEZA_FORMAS,
-  FREEZA_FORMAS_INFO,
-  GOKU_FORMAS,
-  GOKU_FORMAS_INFO,
-  SANGUINIUS_FORMAS,
-  SANGUINIUS_FORMAS_INFO,
-  type FreezaFormaId,
-  type GokuFormaId,
-  type MascoteHumor,
-  type MascotePersonagemId,
-  type MascotePosicao,
-  type MascotePrefs,
-  type MascoteRajada,
-  type MascoteRajadaTipo,
-  type SanguiniusFormaId,
+import { MascoteEfeitos } from './efeitos/MascoteEfeitos';
+import { MascoteBalao } from './balao/MascoteBalao';
+import { buscarFrasesMascoteIa } from '../services/mascoteApi';
+import type {
+  FreezaFormaId,
+  GokuFormaId,
+  MascoteHumor,
+  MascotePersonagemId,
+  MascotePosicao,
+  MascotePrefs,
+  MascoteRajada,
+  MascoteRajadaTipo,
+  SanguiniusFormaId,
 } from '../types/mascote';
-import { useTypingMood } from '../hooks/useTypingMood';
-import { useDraggablePosition } from '../hooks/useDraggablePosition';
-import { useMascoteMensagens } from '../hooks/useMascoteMensagens';
+import { useTypingMood } from '../hooks/interacoes/useTypingMood';
+import { useTelaEMouseReacoes } from '../hooks/interacoes/useTelaEMouseReacoes';
+import { useDraggablePosition } from '../hooks/interacoes/useDraggablePosition';
+import { useMascoteMensagens } from '../hooks/interacoes/useMascoteMensagens';
+import { useFiscalMonitor } from '../hooks/interacoes/useFiscalMonitor';
+import { useMascoteIa } from '../hooks/ia/useMascoteIa';
+import { useFormasPersonagem } from '../personagens/useFormasPersonagem';
+import { obterDefinicaoPersonagem } from '../personagens/registroPersonagens';
 import {
   lerPrefsMascote,
   MASCOTE_PREFS_EVENT,
@@ -34,108 +36,66 @@ import './mascote3d.css';
 
 const LARGURA_JANELA = 300;
 const ALTURA_MINIMA_JANELA = 285;
-
 const JANELA_MODAL = { largura: 740, altura: 660 };
+const COOLDOWN_VARIAR_FRASE_MS = 1800;
 
-const KEYCODE_ARROW_UP = 57416;
-const KEYCODE_ARROW_DOWN = 57424;
-
-interface MouseGlobalPayload {
-  x: number;
-  y: number;
-  dx: number;
-  dy: number;
-  olharX: number;
-  olharY: number;
-  moveu: boolean;
-}
-
-interface CliqueGlobalPayload {
-  button: number;
-  x: number;
-  y: number;
-  dentro: boolean;
-  relX: number;
-  relY: number;
-}
-
-interface TeclaGlobalPayload {
-  keycode?: number;
-  ctrlKey?: boolean;
-  altKey?: boolean;
-  metaKey?: boolean;
-  shiftKey?: boolean;
-}
+const API_BASE_URL = (
+  (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+    ?.VITE_API_BASE_URL || 'http://127.0.0.1:5000'
+).replace(/\/+$/, '');
 
 interface MascoteDesktopBridge {
   moverJanela?: (deltaX: number, deltaY: number) => void;
   minimizar?: () => void;
   fechar?: () => void;
   redimensionar?: (largura: number, altura: number) => void;
-  onMouseGlobal?: (cb: (payload: MouseGlobalPayload) => void) => () => void;
-  onCliqueGlobal?: (cb: (payload: CliqueGlobalPayload) => void) => () => void;
-  onTeclaGlobal?: (cb: (payload: TeclaGlobalPayload) => void) => () => void;
 }
 
 const obterBridge = () =>
   (window as unknown as { mascoteDesktop?: MascoteDesktopBridge }).mascoteDesktop;
 
-const limitar = (valor: number) => Math.max(-1, Math.min(1, valor));
 const numeroOuZero = (valor: string) => Number.parseFloat(valor) || 0;
-
 type AlvoPointerDown = 'palco' | 'balao' | null;
 
-type EstiloReacaoBalao = {
-  classe: string;
-  tag: string;
+const ICONE_POR_AMBIENTE: Record<
+  'aura' | 'faiscas' | 'asas' | 'calmo' | 'caos',
+  string
+> = {
+  aura: '🔥',
+  asas: '🪽',
+  faiscas: '🤖',
+  calmo: '🐾',
+  caos: '⚡',
 };
 
-function resolverEstiloBalao(humor: MascoteHumor, texto: string): EstiloReacaoBalao {
-  const txt = texto.toLowerCase();
+function resolverIdFormaAtiva(
+  personagem: MascotePersonagemId,
+  prefs: MascotePrefs
+): string | undefined {
+  const estendido = prefs as MascotePrefs & {
+    formas?: Record<string, string>;
+    formasPorPersonagem?: Record<string, string>;
+  };
+  if (estendido.formas?.[personagem]) return estendido.formas[personagem];
+  if (estendido.formasPorPersonagem?.[personagem]) {
+    return estendido.formasPorPersonagem[personagem];
+  }
 
-  if (humor === 'bravo' || humor === 'doidao') {
-    return { classe: 'grito', tag: humor === 'doidao' ? '⚡ modo insano' : '🔥 furioso' };
-  }
-  if (
-    humor === 'susto' ||
-    humor === 'surpreso' ||
-    txt.includes('erro') ||
-    txt.includes('falha') ||
-    txt.includes('alerta') ||
-    txt.includes('cuidado')
-  ) {
-    return { classe: 'alerta', tag: '⚠️ alerta' };
-  }
-  if (humor === 'feliz' || humor === 'animado' || humor === 'clicado') {
-    if (humor === 'clicado' && (txt.includes('carinho') || txt.includes('❤') || txt.includes('💖'))) {
-      return { classe: 'carinho', tag: '💖 carinho' };
-    }
-    return { classe: 'sucesso', tag: humor === 'clicado' ? '✨ reação' : '🎉 mandou bem' };
-  }
-  if (humor === 'pensando') {
-    return { classe: 'pensamento', tag: '💡 pensando' };
-  }
-  if (humor === 'tonto' || humor === 'zonzo') {
-    return { classe: 'zonzo', tag: '💫 zonzo' };
-  }
-  if (humor === 'dormindo' || humor === 'triste' || humor === 'morgado') {
-    return {
-      classe: 'sussurro',
-      tag: humor === 'dormindo' ? '💤 cochilando' : humor === 'triste' ? '🌧️ baixo astral' : '🥱 cansado',
-    };
-  }
-  return { classe: 'padrao', tag: '💬 suporte' };
+  if (personagem === 'goku') return prefs.formaGoku;
+  if (personagem === 'freeza') return prefs.formaFreeza;
+  if (personagem === 'sanguinius') return prefs.formaSanguinius;
+  return undefined;
 }
 
 export const MascoteWidget: React.FC = () => {
   const [prefs, setPrefs] = useState<MascotePrefs>(lerPrefsMascote);
   const [modalAberto, setModalAberto] = useState(false);
   const [arrastandoJanela, setArrastandoJanela] = useState(false);
-  const [olhar, setOlhar] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [acordadoPorMouse, setAcordadoPorMouse] = useState(false);
   const [humorInteracao, setHumorInteracao] = useState<MascoteHumor | null>(null);
   const [pulsoAnimacao, setPulsoAnimacao] = useState(false);
-  const [contadorClique, setContadorClique] = useState(0);
+  const [contadorFrase, setContadorFrase] = useState(0);
+  const [fraseApiAtual, setFraseApiAtual] = useState<string | null>(null);
   const [rajada, setRajada] = useState<MascoteRajada | null>(null);
 
   const acordarTimerRef = useRef<number | null>(null);
@@ -144,14 +104,15 @@ export const MascoteWidget: React.FC = () => {
   const duploCliqueTimerRef = useRef<number | null>(null);
   const rajadaTimerRef = useRef<number | null>(null);
   const rajadaIdRef = useRef<number>(0);
-  const cliquesRecentesRef = useRef<number[]>([]);
-  const cliquesGlobaisRef = useRef<number[]>([]);
-  const inversoesMouseRef = useRef<number[]>([]);
-  const ultimaDirXRef = useRef<number>(0);
-  const zonzoLivreEmRef = useRef<number>(0);
+  const cliquesBonecoRef = useRef<number[]>([]);
   const alvoPointerDownRef = useRef<AlvoPointerDown>(null);
   const tamanhoJanelaRef = useRef<{ w: number; h: number }>({ w: 0, h: 0 });
-  const ultimoAtalhoTransformacaoRef = useRef<number>(0);
+  const ultimoVariarFraseRef = useRef<number>(0);
+  const filaApiRef = useRef<string[]>([]);
+  const usadasHistoricoRef = useRef<Set<string>>(new Set());
+  const buscandoApiRef = useRef<boolean>(false);
+  const escopoAnteriorRef = useRef<string>('');
+  const humorRitmoAnteriorRef = useRef<MascoteHumor | null>(null);
 
   const dragJanelaRef = useRef<{
     ativo: boolean;
@@ -177,35 +138,305 @@ export const MascoteWidget: React.FC = () => {
     return () => window.removeEventListener(MASCOTE_PREFS_EVENT, sincronizar);
   }, []);
 
-  useEffect(() => {
-    const alvo = window as unknown as { mascoteFalar?: typeof enviarMensagemMascote };
-    alvo.mascoteFalar = enviarMensagemMascote;
-    return () => {
-      delete alvo.mascoteFalar;
-    };
-  }, []);
-
   const atualizarPrefs = useCallback((parcial: Partial<MascotePrefs>) => {
     setPrefs((anterior) => {
-      const proximo = { ...anterior, ...parcial };
+      const estAnterior = anterior as MascotePrefs & {
+        formas?: Record<string, string>;
+        formasPorPersonagem?: Record<string, string>;
+      };
+      const estParcial = parcial as Partial<MascotePrefs> & {
+        formas?: Record<string, string>;
+        formasPorPersonagem?: Record<string, string>;
+      };
+
+      const proximo: MascotePrefs & {
+        formas?: Record<string, string>;
+        formasPorPersonagem?: Record<string, string>;
+      } = {
+        ...anterior,
+        ...parcial,
+        ...(estParcial.formas || estAnterior.formas
+          ? {
+              formas: {
+                ...(estAnterior.formas ?? {}),
+                ...(estParcial.formas ?? {}),
+              },
+            }
+          : {}),
+        ...(estParcial.formasPorPersonagem || estAnterior.formasPorPersonagem
+          ? {
+              formasPorPersonagem: {
+                ...(estAnterior.formasPorPersonagem ?? {}),
+                ...(estParcial.formasPorPersonagem ?? {}),
+              },
+            }
+          : {}),
+      };
+
       salvarPrefsMascote(proximo);
       return proximo;
     });
   }, []);
 
-  const handleSalvarPosicao = useCallback(
-    (posicao: MascotePosicao) => {
-      atualizarPrefs({ posicao });
+  const dispararPulsoVisual = useCallback(() => {
+    setPulsoAnimacao(false);
+    if (pulsoTimerRef.current) window.clearTimeout(pulsoTimerRef.current);
+    requestAnimationFrame(() => {
+      setPulsoAnimacao(true);
+      pulsoTimerRef.current = window.setTimeout(() => setPulsoAnimacao(false), 380);
+    });
+  }, []);
+
+  const dispararRajada = useCallback((tipo: MascoteRajadaTipo) => {
+    rajadaIdRef.current += 1;
+    setRajada({ id: rajadaIdRef.current, tipo });
+    if (rajadaTimerRef.current) window.clearTimeout(rajadaTimerRef.current);
+    rajadaTimerRef.current = window.setTimeout(() => setRajada(null), 1100);
+  }, []);
+
+  const aplicarHumorInteracao = useCallback((humor: MascoteHumor, duracaoMs: number) => {
+    setHumorInteracao(humor);
+    if (humorInteracaoTimerRef.current) window.clearTimeout(humorInteracaoTimerRef.current);
+    humorInteracaoTimerRef.current = window.setTimeout(
+      () => setHumorInteracao(null),
+      duracaoMs
+    );
+  }, []);
+
+  const acordarMascote = useCallback((duracaoMs = 2200) => {
+    setAcordadoPorMouse(true);
+    if (acordarTimerRef.current) window.clearTimeout(acordarTimerRef.current);
+    acordarTimerRef.current = window.setTimeout(() => setAcordadoPorMouse(false), duracaoMs);
+  }, []);
+
+  const definicaoAtual = useMemo(
+    () => obterDefinicaoPersonagem(prefs.personagem),
+    [prefs.personagem]
+  );
+
+  const formaAtualConfig = useMemo(() => {
+    const formas = definicaoAtual.formas;
+    if (!formas || formas.length === 0) return undefined;
+    const idAtivo = resolverIdFormaAtiva(prefs.personagem, prefs);
+    return formas.find((f) => f.id === idAtivo) ?? formas[0];
+  }, [definicaoAtual.formas, prefs]);
+
+  const handleAlterarFormaPersonagem = useCallback(
+    (personagemId: MascotePersonagemId, novaFormaId: string) => {
+      atualizarPrefs({
+        ...(personagemId === 'goku' ? { formaGoku: novaFormaId as GokuFormaId } : {}),
+        ...(personagemId === 'freeza'
+          ? { formaFreeza: novaFormaId as FreezaFormaId }
+          : {}),
+        ...(personagemId === 'sanguinius'
+          ? { formaSanguinius: novaFormaId as SanguiniusFormaId }
+          : {}),
+        ...({
+          formas: { [personagemId]: novaFormaId },
+          formasPorPersonagem: { [personagemId]: novaFormaId },
+        } as Partial<MascotePrefs>),
+      });
     },
     [atualizarPrefs]
   );
+
+  const {
+    definicao: definicaoPersonagem,
+    temFormas,
+    alterarForma,
+  } = useFormasPersonagem({
+    ativo: prefs.ativo,
+    minimizado: prefs.minimizado,
+    personagem: prefs.personagem,
+    formaAtual: formaAtualConfig?.id,
+    onAlterarFormaPersonagem: handleAlterarFormaPersonagem,
+    onAtualizarPrefs: atualizarPrefs,
+    onAcordar: acordarMascote,
+    onPulso: dispararPulsoVisual,
+    onHumorInteracao: aplicarHumorInteracao,
+    onRajada: dispararRajada,
+  });
+
+  const definicaoEfetiva = definicaoPersonagem ?? definicaoAtual;
 
   const { humorTeclado, cps } = useTypingMood({
     ativo: prefs.ativo,
     minimizado: prefs.minimizado,
   });
 
-  const { mensagem, dispensar } = useMascoteMensagens(prefs.ativo && !prefs.minimizado);
+  const { mensagem, dispensar, pausarTimer, retomarTimer } = useMascoteMensagens(
+    prefs.ativo && !prefs.minimizado
+  );
+
+  const humorMensagem: MascoteHumor | null =
+    mensagem && mensagem.humor !== 'digitando' ? mensagem.humor : null;
+
+  const humorBase: MascoteHumor =
+    humorInteracao ??
+    humorMensagem ??
+    (!arrastandoJanela && acordadoPorMouse && humorTeclado === 'dormindo'
+      ? 'digitando'
+      : humorTeclado);
+
+  const recarregarFilaApi = useCallback(
+    async (humorAlvo: MascoteHumor, forcarRefresh = false): Promise<string[]> => {
+      if (!prefs.ativo || buscandoApiRef.current) return [];
+      buscandoApiRef.current = true;
+      try {
+        const frases = await buscarFrasesMascoteIa(
+          {
+            personagem: prefs.personagem,
+            forma: formaAtualConfig?.id ?? 'padrao',
+            humor: humorAlvo,
+            categoria: 'suporte',
+            quantidade: 10,
+            refresh: forcarRefresh,
+          },
+          API_BASE_URL
+        );
+
+        const chaveEscopo = `${prefs.personagem}:${formaAtualConfig?.id ?? 'padrao'}:${humorAlvo}`;
+        const novasUnicas: string[] = [];
+        for (const f of frases) {
+          const limpo = f.trim();
+          if (!limpo) continue;
+          const marker = `${chaveEscopo}:${limpo.toLowerCase()}`;
+          if (!usadasHistoricoRef.current.has(marker) && !filaApiRef.current.includes(limpo)) {
+            novasUnicas.push(limpo);
+          }
+        }
+
+        if (novasUnicas.length > 0) {
+          filaApiRef.current = [...filaApiRef.current, ...novasUnicas].slice(0, 30);
+        }
+        return novasUnicas;
+      } catch {
+        return [];
+      } finally {
+        buscandoApiRef.current = false;
+      }
+    },
+    [formaAtualConfig?.id, prefs.ativo, prefs.personagem]
+  );
+
+  const consumirProximaFraseApi = useCallback(
+    async (humorAlvo: MascoteHumor): Promise<string | null> => {
+      const chaveEscopo = `${prefs.personagem}:${formaAtualConfig?.id ?? 'padrao'}:${humorAlvo}`;
+
+      while (filaApiRef.current.length > 0) {
+        const candidata = filaApiRef.current.shift()!;
+        const marker = `${chaveEscopo}:${candidata.toLowerCase()}`;
+        if (!usadasHistoricoRef.current.has(marker)) {
+          usadasHistoricoRef.current.add(marker);
+          if (filaApiRef.current.length <= 2) {
+            void recarregarFilaApi(humorAlvo, false);
+          }
+          return candidata;
+        }
+      }
+
+      const recarregadas = await recarregarFilaApi(humorAlvo, false);
+      while (filaApiRef.current.length > 0) {
+        const candidata = filaApiRef.current.shift()!;
+        const marker = `${chaveEscopo}:${candidata.toLowerCase()}`;
+        if (!usadasHistoricoRef.current.has(marker)) {
+          usadasHistoricoRef.current.add(marker);
+          return candidata;
+        }
+      }
+
+      if (recarregadas.length > 0) {
+        const primeira = recarregadas[0]!;
+        usadasHistoricoRef.current.add(`${chaveEscopo}:${primeira.toLowerCase()}`);
+        return primeira;
+      }
+      return null;
+    },
+    [formaAtualConfig?.id, prefs.personagem, recarregarFilaApi]
+  );
+
+  const variarFrase = useCallback(
+    (ignorarCooldown = false) => {
+      const agora = Date.now();
+      if (!ignorarCooldown && agora - ultimoVariarFraseRef.current < COOLDOWN_VARIAR_FRASE_MS) {
+        return;
+      }
+      ultimoVariarFraseRef.current = agora;
+      setContadorFrase((c) => c + 1);
+
+      void consumirProximaFraseApi(humorBase).then((daFila) => {
+        if (daFila) {
+          setFraseApiAtual(daFila);
+        }
+      });
+    },
+    [consumirProximaFraseApi, humorBase]
+  );
+
+  useEffect(() => {
+    if (!prefs.ativo) return;
+    const escopoAtual = `${prefs.personagem}:${formaAtualConfig?.id ?? 'padrao'}`;
+    const mudouEscopo = escopoAnteriorRef.current !== escopoAtual;
+    const mudouHumorRitmo = humorRitmoAnteriorRef.current !== humorTeclado;
+
+    escopoAnteriorRef.current = escopoAtual;
+    humorRitmoAnteriorRef.current = humorTeclado;
+
+    if (mudouEscopo) {
+      filaApiRef.current = [];
+      setFraseApiAtual(null);
+      void consumirProximaFraseApi(humorBase).then((primeira) => {
+        if (primeira) setFraseApiAtual(primeira);
+      });
+      return;
+    }
+
+    if (mudouHumorRitmo && humorInteracao === null && !mensagem) {
+      void consumirProximaFraseApi(humorBase).then((nova) => {
+        if (nova) setFraseApiAtual(nova);
+      });
+    }
+  }, [
+    consumirProximaFraseApi,
+    formaAtualConfig?.id,
+    humorBase,
+    humorInteracao,
+    humorTeclado,
+    mensagem,
+    prefs.ativo,
+    prefs.personagem,
+  ]);
+
+  const { perguntarIa } = useMascoteIa({
+    ativo: prefs.ativo,
+    personagem: prefs.personagem,
+    formaAtual: formaAtualConfig?.id,
+    baseUrl: API_BASE_URL,
+    onLoteSincronizado: () => variarFrase(false),
+  });
+
+  useEffect(() => {
+    const alvo = window as unknown as {
+      mascoteFalar?: typeof enviarMensagemMascote;
+      mascotePerguntarIa?: typeof perguntarIa;
+    };
+    alvo.mascoteFalar = enviarMensagemMascote;
+    alvo.mascotePerguntarIa = perguntarIa;
+    return () => {
+      delete alvo.mascoteFalar;
+      delete alvo.mascotePerguntarIa;
+    };
+  }, [perguntarIa]);
+
+  useFiscalMonitor({
+    enabled: prefs.ativo,
+    baseUrl: API_BASE_URL,
+  });
+
+  const handleSalvarPosicao = useCallback(
+    (posicao: MascotePosicao) => atualizarPrefs({ posicao }),
+    [atualizarPrefs]
+  );
 
   const {
     elementoRef,
@@ -222,237 +453,32 @@ export const MascoteWidget: React.FC = () => {
     onSalvarPosicao: handleSalvarPosicao,
   });
 
-  const dispararPulsoVisual = useCallback(() => {
-    setPulsoAnimacao(false);
-    if (pulsoTimerRef.current) {
-      window.clearTimeout(pulsoTimerRef.current);
-    }
-    requestAnimationFrame(() => {
-      setPulsoAnimacao(true);
-      pulsoTimerRef.current = window.setTimeout(() => {
-        setPulsoAnimacao(false);
-      }, 380);
-    });
-  }, []);
-
-  const dispararRajada = useCallback((tipo: MascoteRajadaTipo) => {
-    rajadaIdRef.current += 1;
-    setRajada({ id: rajadaIdRef.current, tipo });
-    if (rajadaTimerRef.current) {
-      window.clearTimeout(rajadaTimerRef.current);
-    }
-    rajadaTimerRef.current = window.setTimeout(() => {
-      setRajada(null);
-    }, 1100);
-  }, []);
-
-  const aplicarHumorInteracao = useCallback((humor: MascoteHumor, duracaoMs: number) => {
-    setHumorInteracao(humor);
-    if (humorInteracaoTimerRef.current) {
-      window.clearTimeout(humorInteracaoTimerRef.current);
-    }
-    humorInteracaoTimerRef.current = window.setTimeout(() => {
-      setHumorInteracao(null);
-    }, duracaoMs);
-  }, []);
-
-  const acordarMascote = useCallback((duracaoMs = 2200) => {
-    setAcordadoPorMouse(true);
-    if (acordarTimerRef.current) {
-      window.clearTimeout(acordarTimerRef.current);
-    }
-    acordarTimerRef.current = window.setTimeout(() => {
-      setAcordadoPorMouse(false);
-    }, duracaoMs);
-  }, []);
-
-  const alterarFormaPersonagem = useCallback(
-    (direcao: 'subir' | 'descer') => {
-      if (!prefs.ativo || prefs.minimizado) return;
-      if (
-        prefs.personagem !== 'goku' &&
-        prefs.personagem !== 'freeza' &&
-        prefs.personagem !== 'sanguinius'
-      ) {
-        return;
-      }
-
-      const agora = Date.now();
-      if (agora - ultimoAtalhoTransformacaoRef.current < 160) return;
-      ultimoAtalhoTransformacaoRef.current = agora;
-
-      acordarMascote(2800);
-      dispararPulsoVisual();
-
-      if (prefs.personagem === 'goku') {
-        const atualIdx = GOKU_FORMAS.indexOf(prefs.formaGoku);
-        const baseIdx = atualIdx >= 0 ? atualIdx : 0;
-
-        if (direcao === 'subir') {
-          const proximoIdx = Math.min(GOKU_FORMAS.length - 1, baseIdx + 1);
-          const novaForma: GokuFormaId = GOKU_FORMAS[proximoIdx] ?? 'base';
-          const info = GOKU_FORMAS_INFO[novaForma];
-          atualizarPrefs({ formaGoku: novaForma });
-          aplicarHumorInteracao(
-            novaForma === 'ui' || novaForma === 'blue' ? 'animado' : 'doidao',
-            1800
-          );
-          dispararRajada(novaForma === 'ui' ? 'confete' : 'faiscas');
-          enviarMensagemMascote(info.falaSubir, 'animado', 2600);
-        } else {
-          const anteriorIdx = Math.max(0, baseIdx - 1);
-          const novaForma: GokuFormaId = GOKU_FORMAS[anteriorIdx] ?? 'base';
-          const info = GOKU_FORMAS_INFO[novaForma];
-          atualizarPrefs({ formaGoku: novaForma });
-          aplicarHumorInteracao('clicado', 1200);
-          dispararRajada('poof');
-          enviarMensagemMascote(info.falaDescer, 'feliz', 2200);
-        }
-        return;
-      }
-
-      if (prefs.personagem === 'freeza') {
-        const atualIdx = FREEZA_FORMAS.indexOf(prefs.formaFreeza);
-        const baseIdx = atualIdx >= 0 ? atualIdx : 0;
-
-        if (direcao === 'subir') {
-          const proximoIdx = Math.min(FREEZA_FORMAS.length - 1, baseIdx + 1);
-          const novaForma: FreezaFormaId = FREEZA_FORMAS[proximoIdx] ?? 'primeira';
-          const info = FREEZA_FORMAS_INFO[novaForma];
-          atualizarPrefs({ formaFreeza: novaForma });
-          aplicarHumorInteracao(novaForma === 'dourado' ? 'animado' : 'doidao', 1800);
-          dispararRajada(novaForma === 'dourado' ? 'confete' : 'faiscas');
-          enviarMensagemMascote(info.falaSubir, 'animado', 2600);
-        } else {
-          const anteriorIdx = Math.max(0, baseIdx - 1);
-          const novaForma: FreezaFormaId = FREEZA_FORMAS[anteriorIdx] ?? 'primeira';
-          const info = FREEZA_FORMAS_INFO[novaForma];
-          atualizarPrefs({ formaFreeza: novaForma });
-          aplicarHumorInteracao('clicado', 1200);
-          dispararRajada('poof');
-          enviarMensagemMascote(info.falaDescer, 'feliz', 2200);
-        }
-        return;
-      }
-
-      const atualIdx = SANGUINIUS_FORMAS.indexOf(prefs.formaSanguinius);
-      const baseIdx = atualIdx >= 0 ? atualIdx : 0;
-
-      if (direcao === 'subir') {
-        const proximoIdx = Math.min(SANGUINIUS_FORMAS.length - 1, baseIdx + 1);
-        const novaForma: SanguiniusFormaId = SANGUINIUS_FORMAS[proximoIdx] ?? 'base';
-        const info = SANGUINIUS_FORMAS_INFO[novaForma];
-        atualizarPrefs({ formaSanguinius: novaForma });
-        aplicarHumorInteracao(novaForma === 'ascensao' ? 'animado' : 'doidao', 1800);
-        dispararRajada(novaForma === 'ascensao' ? 'confete' : 'faiscas');
-        enviarMensagemMascote(info.falaSubir, 'animado', 2600);
-      } else {
-        const anteriorIdx = Math.max(0, baseIdx - 1);
-        const novaForma: SanguiniusFormaId = SANGUINIUS_FORMAS[anteriorIdx] ?? 'base';
-        const info = SANGUINIUS_FORMAS_INFO[novaForma];
-        atualizarPrefs({ formaSanguinius: novaForma });
-        aplicarHumorInteracao('clicado', 1200);
-        dispararRajada('poof');
-        enviarMensagemMascote(info.falaDescer, 'feliz', 2200);
-      }
-    },
-    [
-      acordarMascote,
-      aplicarHumorInteracao,
-      atualizarPrefs,
-      dispararPulsoVisual,
-      dispararRajada,
-      prefs.ativo,
-      prefs.formaFreeza,
-      prefs.formaGoku,
-      prefs.formaSanguinius,
-      prefs.minimizado,
-      prefs.personagem,
-    ]
-  );
-
-  useEffect(() => {
-    if (!prefs.ativo || prefs.minimizado) return;
-    if (
-      prefs.personagem !== 'goku' &&
-      prefs.personagem !== 'freeza' &&
-      prefs.personagem !== 'sanguinius'
-    ) {
-      return;
-    }
-
-    const aoKeydownLocal = (e: KeyboardEvent) => {
-      if (!e.ctrlKey || e.altKey || e.metaKey) return;
-      if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        alterarFormaPersonagem('subir');
-      } else if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        alterarFormaPersonagem('descer');
-      }
-    };
-
-    window.addEventListener('keydown', aoKeydownLocal, { capture: true });
-    const cancelarGlobal = obterBridge()?.onTeclaGlobal?.((ev) => {
-      if (!ev?.ctrlKey || ev?.altKey || ev?.metaKey) return;
-      if (ev.keycode === KEYCODE_ARROW_UP) {
-        alterarFormaPersonagem('subir');
-      } else if (ev.keycode === KEYCODE_ARROW_DOWN) {
-        alterarFormaPersonagem('descer');
-      }
-    });
-
-    return () => {
-      window.removeEventListener('keydown', aoKeydownLocal, { capture: true });
-      if (typeof cancelarGlobal === 'function') cancelarGlobal();
-    };
-  }, [alterarFormaPersonagem, prefs.ativo, prefs.minimizado, prefs.personagem]);
-
-  const registrarMovimentoMouse = useCallback(
-    (dx: number, olharX: number, olharY: number, moveu: boolean) => {
-      setOlhar({ x: olharX, y: olharY });
-
-      if (!moveu) return;
-      acordarMascote(2200);
-
-      const agora = Date.now();
-      const dirX = Math.abs(dx) >= 18 ? Math.sign(dx) : 0;
-
-      if (dirX !== 0 && ultimaDirXRef.current !== 0 && dirX !== ultimaDirXRef.current) {
-        inversoesMouseRef.current.push(agora);
-      }
-      if (dirX !== 0) {
-        ultimaDirXRef.current = dirX;
-      }
-
-      inversoesMouseRef.current = inversoesMouseRef.current.filter((t) => agora - t <= 1000);
-
-      if (inversoesMouseRef.current.length >= 4 && agora >= zonzoLivreEmRef.current) {
-        inversoesMouseRef.current = [];
-        zonzoLivreEmRef.current = agora + 5000;
-        setContadorClique((c) => c + 1);
-        aplicarHumorInteracao('zonzo', 2600);
-      }
-    },
-    [acordarMascote, aplicarHumorInteracao]
-  );
+  const { olhar } = useTelaEMouseReacoes({
+    ativo: prefs.ativo,
+    minimizado: prefs.minimizado,
+    elementoRef,
+    larguraFallback: LARGURA_JANELA,
+    alturaFallback: ALTURA_MINIMA_JANELA,
+    onAcordar: acordarMascote,
+    onHumorInteracao: aplicarHumorInteracao,
+    onRajada: dispararRajada,
+    onPulso: dispararPulsoVisual,
+    onVariarFrase: () => variarFrase(false),
+  });
 
   const registrarCliqueBoneco = useCallback(() => {
     const agora = Date.now();
-    cliquesRecentesRef.current = cliquesRecentesRef.current.filter((t) => agora - t <= 1600);
-    cliquesRecentesRef.current.push(agora);
-    const quantidade = cliquesRecentesRef.current.length;
+    cliquesBonecoRef.current = cliquesBonecoRef.current.filter((t) => agora - t <= 1600);
+    cliquesBonecoRef.current.push(agora);
+    const quantidade = cliquesBonecoRef.current.length;
 
-    if (mensagem) dispensar();
-    setContadorClique((c) => c + 1);
+    variarFrase(true);
     acordarMascote(2600);
     dispararPulsoVisual();
 
     if (quantidade >= 8) {
       aplicarHumorInteracao('bravo', 2600);
-      dispararRajada('raiva');
+      dispararRajada(definicaoEfetiva.efeitos.rajadaRaiva);
       return;
     }
     if (quantidade >= 3) {
@@ -460,8 +486,16 @@ export const MascoteWidget: React.FC = () => {
       return;
     }
     aplicarHumorInteracao('clicado', 1600);
-    dispararRajada('poof');
-  }, [acordarMascote, aplicarHumorInteracao, dispararPulsoVisual, dispararRajada, dispensar, mensagem]);
+    dispararRajada(definicaoEfetiva.efeitos.rajadaClique);
+  }, [
+    acordarMascote,
+    aplicarHumorInteracao,
+    definicaoEfetiva.efeitos.rajadaClique,
+    definicaoEfetiva.efeitos.rajadaRaiva,
+    dispararPulsoVisual,
+    dispararRajada,
+    variarFrase,
+  ]);
 
   const tratarCliquePalco = useCallback(() => {
     registrarCliqueBoneco();
@@ -471,7 +505,7 @@ export const MascoteWidget: React.FC = () => {
       duploCliqueTimerRef.current = null;
     }
 
-    const t = cliquesRecentesRef.current;
+    const t = cliquesBonecoRef.current;
     const n = t.length;
     const ultimoRapido = n >= 2 && (t[n - 1] ?? 0) - (t[n - 2] ?? 0) <= 350;
     const anteriorLento = n < 3 || (t[n - 2] ?? 0) - (t[n - 3] ?? 0) > 350;
@@ -494,80 +528,6 @@ export const MascoteWidget: React.FC = () => {
     };
   }, []);
 
-  useEffect(() => {
-    if (!prefs.ativo || prefs.minimizado) return;
-
-    const bridge = obterBridge();
-    if (bridge?.onMouseGlobal) {
-      return bridge.onMouseGlobal((payload) => {
-        registrarMovimentoMouse(
-          payload.dx ?? 0,
-          payload.olharX ?? 0,
-          payload.olharY ?? 0,
-          Boolean(payload.moveu)
-        );
-      });
-    }
-
-    let ultimoClientX: number | null = null;
-    const onWindowMouseMove = (e: MouseEvent) => {
-      const rect = elementoRef.current?.getBoundingClientRect();
-      const cx = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
-      const cy = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
-      const ox = limitar((e.clientX - cx) / 220);
-      const oy = limitar((e.clientY - cy) / 220);
-      const dx = ultimoClientX === null ? 0 : e.clientX - ultimoClientX;
-      ultimoClientX = e.clientX;
-      registrarMovimentoMouse(dx, Number(ox.toFixed(2)), Number(oy.toFixed(2)), true);
-    };
-
-    window.addEventListener('mousemove', onWindowMouseMove, { passive: true });
-    return () => window.removeEventListener('mousemove', onWindowMouseMove);
-  }, [prefs.ativo, prefs.minimizado, registrarMovimentoMouse, elementoRef]);
-
-  useEffect(() => {
-    if (!prefs.ativo || prefs.minimizado) return;
-
-    const bridge = obterBridge();
-    if (!bridge?.onCliqueGlobal) return;
-
-    return bridge.onCliqueGlobal((payload) => {
-      if (payload.dentro) return;
-
-      const agora = Date.now();
-      cliquesGlobaisRef.current = cliquesGlobaisRef.current.filter((t) => agora - t <= 1500);
-      cliquesGlobaisRef.current.push(agora);
-
-      acordarMascote(2000);
-
-      const largura = window.innerWidth || LARGURA_JANELA;
-      const altura = window.innerHeight || ALTURA_MINIMA_JANELA;
-      setOlhar({
-        x: Number(limitar((payload.relX - largura / 2) / 240).toFixed(2)),
-        y: Number(limitar((payload.relY - altura / 2) / 240).toFixed(2)),
-      });
-
-      if (payload.button === 2) {
-        aplicarHumorInteracao('pensando', 1300);
-        return;
-      }
-
-      if (cliquesGlobaisRef.current.length >= 6) {
-        cliquesGlobaisRef.current = [];
-        aplicarHumorInteracao('animado', 1800);
-        dispararRajada('confete');
-        dispararPulsoVisual();
-      }
-    });
-  }, [
-    prefs.ativo,
-    prefs.minimizado,
-    acordarMascote,
-    aplicarHumorInteracao,
-    dispararPulsoVisual,
-    dispararRajada,
-  ]);
-
   const foiArrastadoJanela = useCallback(() => {
     const st = dragJanelaRef.current;
     return st.moveu || Date.now() < st.bloqueioCliqueAte;
@@ -577,7 +537,7 @@ export const MascoteWidget: React.FC = () => {
     (e: React.PointerEvent<HTMLElement>) => {
       if (e.button !== 0) return;
       const alvo = e.target as HTMLElement | null;
-      if (alvo?.closest('button, .mascote-acoes, .mascote-modal-backdrop')) return;
+      if (alvo?.closest('button, a, .mascote-acoes, .mascote-modal-backdrop')) return;
 
       acordarMascote(2400);
       dragJanelaRef.current = {
@@ -590,7 +550,6 @@ export const MascoteWidget: React.FC = () => {
         bloqueioCliqueAte: 0,
       };
       setArrastandoJanela(true);
-      e.currentTarget.setPointerCapture?.(e.pointerId);
     },
     [acordarMascote]
   );
@@ -625,9 +584,7 @@ export const MascoteWidget: React.FC = () => {
       }
     }
 
-    if (st.moveu) {
-      st.bloqueioCliqueAte = Date.now() + 180;
-    }
+    if (st.moveu) st.bloqueioCliqueAte = Date.now() + 180;
     st.ativo = false;
     setArrastandoJanela(false);
     window.setTimeout(() => {
@@ -644,7 +601,7 @@ export const MascoteWidget: React.FC = () => {
 
   const onPointerDownRaiz = (e: React.PointerEvent<HTMLDivElement>) => {
     const alvo = e.target as HTMLElement;
-    if (e.button !== 0 || alvo.closest('button, .mascote-acoes')) {
+    if (e.button !== 0 || alvo.closest('button, a, .mascote-acoes')) {
       alvoPointerDownRef.current = null;
     } else if (alvo.closest('.mascote-palco')) {
       alvoPointerDownRef.current = 'palco';
@@ -673,32 +630,20 @@ export const MascoteWidget: React.FC = () => {
   const onContextMenuPalco = (e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault();
     if (foiArrastado()) return;
-    if (mensagem) dispensar();
-    setContadorClique((c) => c + 1);
+    variarFrase(true);
     acordarMascote(2400);
     dispararPulsoVisual();
     aplicarHumorInteracao('feliz', 2200);
-    dispararRajada('coracoes');
+    dispararRajada(definicaoEfetiva.efeitos.rajadaCarinho);
   };
 
-  const humorMensagem: MascoteHumor | null =
-    mensagem && mensagem.humor !== 'digitando' ? mensagem.humor : null;
-
-  const humorBase: MascoteHumor =
-    humorInteracao ??
-    humorMensagem ??
-    (!arrastando && acordadoPorMouse && humorTeclado === 'dormindo'
-      ? 'digitando'
-      : humorTeclado);
-
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const fraseHumor = useMemo(
+  const fraseFallbackLocal = useMemo(
     () => escolherFrase(humorBase, prefs.personagem),
-    [humorBase, contadorClique, prefs.personagem]
+    [humorBase, contadorFrase, prefs.personagem]
   );
 
-  const textoBalao = mensagem ? mensagem.texto : fraseHumor;
-  const estiloBalao = resolverEstiloBalao(humorBase, textoBalao);
+  const textoBalao = mensagem ? mensagem.texto : fraseApiAtual || fraseFallbackLocal;
   const falando = Boolean(mensagem) || humorInteracao !== null;
 
   useEffect(() => {
@@ -717,13 +662,16 @@ export const MascoteWidget: React.FC = () => {
         altura = JANELA_MODAL.altura;
       } else {
         const estiloRaiz = window.getComputedStyle(el);
-        let total = numeroOuZero(estiloRaiz.paddingTop) + numeroOuZero(estiloRaiz.paddingBottom);
+        let total =
+          numeroOuZero(estiloRaiz.paddingTop) + numeroOuZero(estiloRaiz.paddingBottom);
 
         Array.from(el.children).forEach((filho) => {
           const item = filho as HTMLElement;
           const estilo = window.getComputedStyle(item);
           total +=
-            item.offsetHeight + numeroOuZero(estilo.marginTop) + numeroOuZero(estilo.marginBottom);
+            item.offsetHeight +
+            numeroOuZero(estilo.marginTop) +
+            numeroOuZero(estilo.marginBottom);
         });
 
         altura = Math.max(ALTURA_MINIMA_JANELA, Math.ceil(total) + 36);
@@ -741,7 +689,7 @@ export const MascoteWidget: React.FC = () => {
     modoDesktop,
     modalAberto,
     textoBalao,
-    estiloBalao.classe,
+    mensagem?.url,
     prefs.minimizado,
     prefs.ativo,
     prefs.personagem,
@@ -768,9 +716,9 @@ export const MascoteWidget: React.FC = () => {
         aberto={modalAberto}
         ativo={prefs.ativo}
         personagemAtual={prefs.personagem}
-        formaGoku={prefs.formaGoku}
-        formaFreeza={prefs.formaFreeza}
-        formaSanguinius={prefs.formaSanguinius}
+        formaGoku={prefs.formaGoku as GokuFormaId | undefined}
+        formaFreeza={prefs.formaFreeza as FreezaFormaId | undefined}
+        formaSanguinius={prefs.formaSanguinius as SanguiniusFormaId | undefined}
         onSelecionarPersonagem={(personagem: MascotePersonagemId) =>
           atualizarPrefs({ personagem })
         }
@@ -781,16 +729,7 @@ export const MascoteWidget: React.FC = () => {
   }
 
   if (prefs.minimizado) {
-    const iconeMin =
-      prefs.personagem === 'goku'
-        ? '🔥'
-        : prefs.personagem === 'sanguinius'
-          ? '🪽'
-          : prefs.personagem === 'manteiga'
-            ? '🧈'
-            : prefs.personagem === 'faustao'
-              ? '🎤'
-              : '🤖';
+    const iconeMin = ICONE_POR_AMBIENTE[definicaoEfetiva.efeitos.efeitoAmbiente] ?? '🤖';
 
     return (
       <div
@@ -813,22 +752,17 @@ export const MascoteWidget: React.FC = () => {
           title="Clique para restaurar ou arraste para mover"
         >
           <span>{iconeMin}</span>
-          <span>Mascote</span>
+          <span>{definicaoEfetiva.nome}</span>
         </button>
       </div>
     );
   }
 
-  const labelStatus =
-    prefs.personagem === 'goku'
-      ? `${GOKU_FORMAS_INFO[prefs.formaGoku].nome} (Ctrl+↑/↓)`
-      : prefs.personagem === 'freeza'
-        ? `${FREEZA_FORMAS_INFO[prefs.formaFreeza].nome} (Ctrl+↑/↓)`
-        : prefs.personagem === 'sanguinius'
-          ? `${SANGUINIUS_FORMAS_INFO[prefs.formaSanguinius].nome} (Ctrl+↑/↓)`
-          : cps > 0
-            ? `${cps} t/s`
-            : humorBase;
+  const labelStatus = formaAtualConfig
+    ? `${formaAtualConfig.nome} (Ctrl+↑/↓)`
+    : cps > 0
+      ? `${cps} t/s`
+      : humorBase;
 
   return (
     <>
@@ -846,7 +780,29 @@ export const MascoteWidget: React.FC = () => {
         <div className="mascote-hover-bar" title="Arraste para mover">
           <span className="mascote-cps">⠿ {labelStatus}</span>
           <div className="mascote-acoes">
-            <button type="button" onClick={() => setModalAberto(true)} title="Escolher boneco">
+            {temFormas && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => alterarForma('descer')}
+                  title="Forma anterior (Ctrl + Seta para baixo)"
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  onClick={() => alterarForma('subir')}
+                  title="Próxima forma (Ctrl + Seta para cima)"
+                >
+                  ↑
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => setModalAberto(true)}
+              title="Escolher boneco"
+            >
               🎭
             </button>
             <button
@@ -866,16 +822,14 @@ export const MascoteWidget: React.FC = () => {
           </div>
         </div>
 
-        <div
-          key={`${estiloBalao.classe}:${textoBalao}`}
-          className={`mascote-balao-wrap mascote-balao-${estiloBalao.classe}`}
-          title={mensagem ? 'Clique para dispensar a mensagem' : undefined}
-        >
-          <div className="mascote-balao">
-            <span className="mascote-balao-tag">{estiloBalao.tag}</span>
-            <span>{textoBalao}</span>
-          </div>
-        </div>
+        <MascoteBalao
+          humor={humorBase}
+          texto={textoBalao}
+          mensagem={mensagem}
+          onMouseEnter={pausarTimer}
+          onMouseLeave={retomarTimer}
+          onDispensar={mensagem ? dispensar : undefined}
+        />
 
         <div className="mascote-cena">
           <div
@@ -888,9 +842,9 @@ export const MascoteWidget: React.FC = () => {
             <MascoteCena3D
               personagem={prefs.personagem}
               humor={humorBase}
-              formaGoku={prefs.formaGoku}
-              formaFreeza={prefs.formaFreeza}
-              formaSanguinius={prefs.formaSanguinius}
+              formaGoku={formaAtualConfig?.id as GokuFormaId | undefined}
+              formaFreeza={formaAtualConfig?.id as FreezaFormaId | undefined}
+              formaSanguinius={formaAtualConfig?.id as SanguiniusFormaId | undefined}
               size={136}
               falando={falando}
               olhar={olhar}
@@ -905,9 +859,9 @@ export const MascoteWidget: React.FC = () => {
         aberto={modalAberto}
         ativo={prefs.ativo}
         personagemAtual={prefs.personagem}
-        formaGoku={prefs.formaGoku}
-        formaFreeza={prefs.formaFreeza}
-        formaSanguinius={prefs.formaSanguinius}
+        formaGoku={prefs.formaGoku as GokuFormaId | undefined}
+        formaFreeza={prefs.formaFreeza as FreezaFormaId | undefined}
+        formaSanguinius={prefs.formaSanguinius as SanguiniusFormaId | undefined}
         onSelecionarPersonagem={(personagem) => atualizarPrefs({ personagem })}
         onAlternarAtivo={(ativo) => atualizarPrefs({ ativo })}
         onFechar={() => setModalAberto(false)}

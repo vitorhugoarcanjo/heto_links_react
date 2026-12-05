@@ -1,0 +1,9 @@
+SANGUINIUS — BRIEF PARA MODELO 3D GLB
+
+Objetivo: criar um personagem tridimensional completo, com volume e vista frontal, lateral e traseira, baseado em referencia.png. Nao usar imagem plana, billboard ou relevo de frente unica.
+
+Personagem estilizado de colecionavel: humano adulto heroico, cabelos loiros, rosto palido serio, coroa/elmo dourado com pedras vermelhas, armadura dourada ornamentada, rubis nos ombros/peito/joelhos, faixa vermelha e pele clara manchada na cintura. Duas asas de penas escuras com bordas douradas, ligadas as costas. Duas espadas prateadas com punhos dourados/vermelhos, uma em cada mao. Exatamente dois bracos, duas maos, duas asas e duas espadas.
+
+Requisitos: malha tridimensional com costas completas, materiais PBR, silhueta legivel, espadas e asas preservadas. Sem pedestal, demonio abatido, sangue, fogo, fundo, texto ou cenario. Entregar .glb autocontido com materiais/texturas incorporados. Pose neutra com asas semiabertas e espadas baixas, espaco entre partes para eventual rigging. Primeiro avaliar modelo estatico antes de animacao.
+
+Animacoes desejadas em etapa posterior: voo com asas batendo e pernas recolhidas; pratica de ataques alternados com duas espadas mantendo a posicao. O sistema de mascotes usado anteriormente recebe sprite sheet 2D; gerar GLB nao converte o aplicativo em renderizador 3D nem altera os gatilhos de pesquisa.

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arquitetura do Mascote — Rig, Personagens, IA e APIs</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --card-2: #0f172a;
+      --border: rgba(148, 163, 184, 0.2);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #34d399;
+      --warn: #fbbf24;
+      --danger: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 36px 20px 72px;
+    }
+    header {
+      border: 1px solid var(--border);
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(15, 23, 42, 0.95));
+      border-radius: 18px;
+      padding: 28px;
+      margin-bottom: 28px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0 0 10px; font-size: 28px; }
+    h2 { margin: 32px 0 12px; font-size: 20px; color: var(--accent); }
+    h3 { margin: 18px 0 8px; font-size: 16px; }
+    p { margin: 0 0 12px; color: #e2e8f0; }
+    .muted { color: var(--muted); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+      margin: 16px 0;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .flow {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin: 16px 0;
+    }
+    .step {
+      background: var(--card-2);
+      border-left: 4px solid var(--accent);
+      border-top: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .step strong { color: var(--accent); }
+    pre {
+      background: #050811;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      overflow-x: auto;
+      font-size: 13px;
+      color: #e2e8f0;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: #7dd3fc;
+    }
+    ul { margin: 8px 0 16px; padding-left: 20px; }
+    li { margin-bottom: 6px; color: #e2e8f0; }
+    .ok { color: var(--accent-2); font-weight: 700; }
+    .warn { color: var(--warn); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <span class="badge">Arquitetura SaaS • 3D + IA + APIs</span>
+      <h1>Guia Técnico: Sistema do Mascote Modular</h1>
+      <p class="muted">
+        Documentação de referência sobre a estrutura em <code>components/rig/</code> e <code>personagens/&lt;id&gt;/</code>,
+        como a IA percorre e respeita o catálogo do projeto, e como integrar APIs com segurança.
+      </p>
+    </header>
+
+    <h2>1. Estrutura Modular em Camadas</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>Rig Compartilhado (<code>components/rig/</code>)</h3>
+        <p>Contém <code>RigBase.tsx</code>, <code>geometries.ts</code> (base), <code>materials.ts</code>, <code>types.ts</code> e <code>useMascotController.ts</code>.</p>
+        <p class="muted">Responsável por corpo base, expressões faciais, olhar, animação e shaders compartilhados.</p>
+      </div>
+      <div class="card">
+        <h3>Personagem Isolado (<code>personagens/&lt;id&gt;/</code>)</h3>
+        <p>Cada personagem concentra seu <code>config.ts</code>, <code>geometries.ts</code> (próprio), <code>efeitos.tsx</code> e <code>&lt;Nome&gt;3D.tsx</code>.</p>
+        <p class="muted">Adicionar ou remover um boneco não exige alterar o rig base nem outros personagens.</p>
+      </div>
+      <div class="card">
+        <h3>Registro &amp; UI (<code>registroPersonagens.ts</code>)</h3>
+        <p>Centraliza o elenco, formas, humores preferidos, bordões e efeitos para o seletor, o widget, o balão e a IA.</p>
+        <p class="muted">Atua como fonte única de verdade para evitar strings mágicas e <code>switch</code> espalhado.</p>
+      </div>
+    </div>
+
+    <h2>2. Como a IA Percorre o Projeto com Segurança</h2>
+    <p>
+      A IA não lê arquivos soltos no navegador em tempo de execução: ela recebe um <strong>catálogo estruturado</strong>
+      gerado pelo registro do frontend junto ao <strong>estado atual</strong> do mascote e do sistema.
+    </p>
+    <div class="flow">
+      <div class="step">
+        <strong>Passo 1 — Montar o Catálogo Real:</strong> <code>montarResumoCatalogoParaIa()</code> percorre <code>REGISTRO_PERSONAGENS</code>
+        e extrai <code>id</code>, <code>nome</code>, <code>titulo</code>, <code>estiloIa</code>, <code>humoresPreferidos</code>,
+        <code>bordoes</code>, <code>efeitoAmbiente</code> e a lista exata de <code>formas</code> de cada boneco.
+      </div>
+      <div class="step">
+        <strong>Passo 2 — Enviar Contexto de Execução:</strong> o hook <code>useMascoteIa</code> envia o estado atual
+        (<code>personagem</code>, <code>formaAtual</code>, <code>humor</code>, <code>evento</code>, <code>contexto</code>) e o catálogo
+        para a API do backend.
+      </div>
+      <div class="step">
+        <strong>Passo 3 — Resposta Estruturada (JSON):</strong> o backend instrui o modelo a responder em JSON com
+        <code>fala</code>, <code>humor</code> e (opcionalmente) <code>forma</code>, respeitando a persona ativa.
+      </div>
+      <div class="step">
+        <strong>Passo 4 — Guardrail no Frontend:</strong> antes de alterar o 3D ou o balão, o frontend valida se
+        <code>humor</code> é um <code>MascoteHumor</code> válido e se <code>forma</code> pertence às formas permitidas daquele
+        personagem. Se vier algo inválido, aplica fallback seguro e <span class="ok">não quebra a cena</span>.
+      </div>
+    </div>
+
+    <h2>3. Contrato de Integração com a API</h2>
+    <pre>{
+  "evento": "alerta_fiscal_ou_sistema",
+  "categoria": "sistema",
+  "estadoAtual": {
+    "personagem": "goku",
+    "forma": "ssj1",
+    "humor": "animado"
+  },
+  "catalogoResumo": [
+    {
+      "id": "goku",
+      "nome": "Goku",
+      "estiloIa": "Entusiasta, direto, animado e leal...",
+      "humoresPreferidos": ["animado", "feliz", "surpreso", "doidao"],
+      "formas": [{ "id": "base", "nome": "Base" }, { "id": "ssj1", "nome": "Super Saiyajin" }]
+    }
+  ]
+}</pre>
+
+    <h2>4. Como Conectar APIs Externas Depois</h2>
+    <ul>
+      <li><span class="ok">Camada de domínio:</span> crie funções de evento (ex.: clima, status de serviço, eventos do sistema) que chamam <code>falarComIa</code> ou <code>enviarMensagemMascote</code> em vez de chamar APIs soltas dentro dos componentes 3D.</li>
+      <li><span class="warn">Controle de frequência:</span> aplique <code>cooldownMs</code> e <code>chaveDeduplicacao</code> para evitar que eventos repetidos disparem dezenas de chamadas seguidas.</li>
+      <li><span class="ok">Fallback local:</span> se a API externa ou o backend estiverem offline, use o cache de frases ou os <code>bordoes</code> do personagem para o balão continuar respondendo.</li>
+    </ul>
+  </div>
+</body>
+</html>

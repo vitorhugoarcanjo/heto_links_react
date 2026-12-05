@@ -1,3 +1,4 @@
+// Caminho: frontend/src/features/mascote/utils/mascoteStorage.ts
 import {
   FREEZA_FORMAS,
   GOKU_FORMAS,
@@ -46,13 +47,17 @@ export function lerPrefsMascote(): MascotePrefs {
     return {
       ...PREFS_PADRAO,
       ...parsed,
-      personagem: sanitizarSet(parsed.personagem, PERSONAGEM_IDS, PREFS_PADRAO.personagem),
-      formaGoku: sanitizarSet(parsed.formaGoku, GOKU_FORMA_IDS, PREFS_PADRAO.formaGoku),
-      formaFreeza: sanitizarSet(parsed.formaFreeza, FREEZA_FORMA_IDS, PREFS_PADRAO.formaFreeza),
-      formaSanguinius: sanitizarSet(
+      personagem: sanitizarSet<string>(parsed.personagem, PERSONAGEM_IDS, PREFS_PADRAO.personagem),
+      formaGoku: sanitizarSet<string>(parsed.formaGoku, GOKU_FORMA_IDS, PREFS_PADRAO.formaGoku ?? 'base'),
+      formaFreeza: sanitizarSet<string>(
+        parsed.formaFreeza,
+        FREEZA_FORMA_IDS,
+        PREFS_PADRAO.formaFreeza ?? 'final'
+      ),
+      formaSanguinius: sanitizarSet<string>(
         parsed.formaSanguinius,
         SANGUINIUS_FORMA_IDS,
-        PREFS_PADRAO.formaSanguinius
+        PREFS_PADRAO.formaSanguinius ?? 'base'
       ),
       posicao: posValida,
     };

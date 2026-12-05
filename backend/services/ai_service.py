@@ -1,14 +1,44 @@
+# backend/services/ai_service.py
+"""Serviço de integração com provedores de IA com modelo reserva e fallback local."""
+
 from __future__ import annotations
 
 import json
 import os
-import threading
-import time
+import urllib.error
 import urllib.request
 from typing import Any
 
-_CACHE_LOCK = threading.Lock()
-_FRASES_CACHE: dict[str, tuple[float, list[dict[str, str]]]] = {}
+from backend.config.settings import settings
+
+_PROVEDORES_EXIGEM_KEY: frozenset[str] = frozenset({"gemini", "openai", "groq"})
+
+_MODELOS_PADRAO_POR_PROVIDER: dict[str, str] = {
+    "gemini": "gemini-3.5-flash-lite",
+    "openai": "gpt-4o-mini",
+    "groq": "llama-3.3-70b-versatile",
+    "ollama": "llama3.2",
+}
+
+_HUMORES_VALIDOS: frozenset[str] = frozenset(
+    {
+        "normal",
+        "feliz",
+        "surpreso",
+        "doidao",
+        "digitando",
+        "morgado",
+        "dormindo",
+        "susto",
+        "clicado",
+        "tonto",
+        "zonzo",
+        "animado",
+        "bravo",
+        "triste",
+        "pensando",
+    }
+)
 
 
 def _env_str(nome: str, padrao: str = "") -> str:
@@ -23,22 +53,44 @@ def _env_int(nome: str, padrao: int, minimo: int = 1) -> int:
         return padrao
 
 
+def _normalizar_humor(humor_bruto: Any, padrao: str = "pensando") -> str:
+    valor = str(humor_bruto or "").strip().lower()
+    return valor if valor in _HUMORES_VALIDOS else (valor or padrao)
+
+
 def _obter_config_ia() -> dict[str, Any]:
-    provider = _env_str("AI_PROVIDER", "gemini").lower()
-    api_key = _env_str("AI_API_KEY")
-    modelo_padrao = {
-        "gemini": "gemini-2.5-flash",
-        "openai": "gpt-4o-mini",
-        "groq": "llama-3.3-70b-versatile",
-        "ollama": "llama3.2",
-    }.get(provider, "gpt-4o-mini")
-    model = _env_str("AI_MODEL", modelo_padrao)
-    timeout = _env_int("AI_TIMEOUT_SECONDS", 20, minimo=3)
-    ttl_min = _env_int("AI_FRASES_CACHE_TTL_MINUTES", 120, minimo=1)
+    provider = (_env_str("AI_PROVIDER", getattr(settings, "AI_PROVIDER", "gemini"))).lower()
+    gemini_key_fallback = _env_str("GEMINI_API_KEY", getattr(settings, "GEMINI_API_KEY", ""))
+    api_key = _env_str("AI_API_KEY", getattr(settings, "AI_API_KEY", "")) or gemini_key_fallback
+
+    modelo_padrao = _MODELOS_PADRAO_POR_PROVIDER.get(provider, "gemini-3.5-flash-lite")
+    model = (
+        _env_str("AI_MODEL", getattr(settings, "AI_MODEL", ""))
+        or modelo_padrao
+    )
+    model_reserva = (
+        _env_str("AI_MODEL_RESERVA", getattr(settings, "AI_MODEL_RESERVA", ""))
+        or (
+            _env_str("GEMINI_MODEL_RESERVA", getattr(settings, "GEMINI_MODEL_RESERVA", ""))
+            if provider == "gemini"
+            else ""
+        )
+    )
+    if model_reserva == model:
+        model_reserva = ""
+
+    timeout = _env_int("AI_TIMEOUT_SECONDS", getattr(settings, "AI_TIMEOUT_SECONDS", 20), minimo=3)
+    ttl_min = _env_int(
+        "AI_FRASES_CACHE_TTL_MINUTES",
+        getattr(settings, "AI_FRASES_CACHE_TTL_MINUTES", 120),
+        minimo=1,
+    )
+
     return {
         "provider": provider,
         "api_key": api_key,
         "model": model,
+        "model_reserva": model_reserva,
         "timeout": timeout,
         "ttl_seconds": ttl_min * 60,
     }
@@ -57,38 +109,51 @@ def _http_post_json(
         headers=req_headers,
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        bruto = resp.read().decode("utf-8", errors="replace")
-        return json.loads(bruto) if bruto.strip() else {}
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            bruto = resp.read().decode("utf-8", errors="replace")
+            return json.loads(bruto) if bruto.strip() else {}
+    except urllib.error.HTTPError as exc:
+        corpo_erro = ""
+        try:
+            corpo_erro = exc.read().decode("utf-8", errors="replace")[:300]
+        except Exception:
+            pass
+        raise RuntimeError(f"HTTP {exc.code} no provedor ({corpo_erro or exc.reason})") from exc
 
 
-def _chamar_provedor_ia(system_prompt: str, user_prompt: str, cfg: dict[str, Any]) -> str:
-    provider = cfg["provider"]
-    api_key = cfg["api_key"]
-    model = cfg["model"]
-    timeout = cfg["timeout"]
-
-    if provider != "ollama" and not api_key:
-        raise RuntimeError("AI_API_KEY não configurada no backend/.env.")
+def _chamar_modelo_especifico(
+    system_prompt: str,
+    user_prompt: str,
+    provider: str,
+    api_key: str,
+    model: str,
+    timeout: int,
+) -> str:
+    if provider in _PROVEDORES_EXIGEM_KEY and not api_key:
+        raise RuntimeError(f"AI_API_KEY não configurada para o provedor '{provider}'.")
 
     if provider == "gemini":
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{model}:generateContent?key={api_key}"
+            f"{model}:generateContent"
         )
         data = _http_post_json(
             url,
             {
                 "systemInstruction": {"parts": [{"text": system_prompt}]},
                 "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
-                "generationConfig": {"temperature": 0.35},
+                "generationConfig": {"temperature": 0.55},
             },
             timeout=timeout,
+            headers={"x-goog-api-key": api_key},
         )
         candidatos = data.get("candidates") or []
         if candidatos:
             partes = (candidatos[0].get("content") or {}).get("parts") or []
-            texto = "".join(str(p.get("text") or "") for p in partes if isinstance(p, dict)).strip()
+            texto = "".join(
+                str(p.get("text") or "") for p in partes if isinstance(p, dict)
+            ).strip()
             if texto:
                 return texto
         raise RuntimeError("Resposta vazia do Gemini.")
@@ -128,7 +193,7 @@ def _chamar_provedor_ia(system_prompt: str, user_prompt: str, cfg: dict[str, Any
             url,
             {
                 "model": model,
-                "temperature": 0.35,
+                "temperature": 0.55,
                 "messages": [
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt},
@@ -145,6 +210,51 @@ def _chamar_provedor_ia(system_prompt: str, user_prompt: str, cfg: dict[str, Any
         raise RuntimeError(f"Resposta vazia do provedor {provider}.")
 
     raise RuntimeError(f"AI_PROVIDER não suportado: '{provider}'.")
+
+
+def _chamar_provedor_ia(
+    system_prompt: str,
+    user_prompt: str,
+    cfg: dict[str, Any],
+) -> tuple[str, str, bool]:
+    """Executa no modelo principal e tenta o modelo reserva em caso de falha.
+
+    Retorna `(texto_resposta, modelo_utilizado, usou_reserva)`.
+    """
+    provider = cfg["provider"]
+    api_key = cfg["api_key"]
+    modelo_principal = cfg["model"]
+    modelo_reserva = cfg.get("model_reserva") or ""
+    timeout = cfg["timeout"]
+
+    try:
+        texto = _chamar_modelo_especifico(
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            provider=provider,
+            api_key=api_key,
+            model=modelo_principal,
+            timeout=timeout,
+        )
+        return texto, modelo_principal, False
+    except Exception as exc_principal:
+        if not modelo_reserva:
+            raise exc_principal
+        try:
+            texto_reserva = _chamar_modelo_especifico(
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                provider=provider,
+                api_key=api_key,
+                model=modelo_reserva,
+                timeout=timeout,
+            )
+            return texto_reserva, modelo_reserva, True
+        except Exception as exc_reserva:
+            raise RuntimeError(
+                f"Falha no principal ({modelo_principal}: {exc_principal}) "
+                f"e no reserva ({modelo_reserva}: {exc_reserva})"
+            ) from exc_reserva
 
 
 def _extrair_json_objeto(texto: str) -> dict[str, Any] | None:
@@ -167,6 +277,9 @@ def consultar_suporte_fiscal(
     pergunta: str,
     contexto_fiscal: dict[str, Any] | None = None,
     personagem: str = "robo",
+    forma: str = "",
+    categoria: str = "",
+    perfil_resumo: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     pergunta_limpa = pergunta.strip()
     if not pergunta_limpa:
@@ -174,25 +287,33 @@ def consultar_suporte_fiscal(
 
     cfg = _obter_config_ia()
     ctx_texto = json.dumps(contexto_fiscal or {}, ensure_ascii=False)
+    perfil_texto = json.dumps(perfil_resumo or {}, ensure_ascii=False)
+    forma_limpa = (forma or "").strip()
+    categoria_limpa = (categoria or "").strip()
 
     system_prompt = (
-        "Você é um especialista técnico em suporte fiscal brasileiro (NF-e, NFC-e, NFS-e, "
-        "SPED Fiscal EFD ICMS/IPI e banco Firebird) no sistema HETOSOFT. "
-        "Responda em português, de forma direta, objetiva e prática para o atendente.\n"
+        "Você é um assistente técnico e de suporte para o sistema HETOSOFT "
+        "(NF-e, NFC-e, NFS-e, SPED Fiscal EFD ICMS/IPI, Firebird e rotinas do dia a dia). "
+        "Responda em português, de forma clara, objetiva e útil, mantendo a identidade do personagem "
+        "e sua transformação/forma atual quando informada.\n"
         "Retorne SEMPRE um JSON válido (sem markdown extra) com as chaves:\n"
-        '{"resumo_balao": "frase curta até 140 chars para o mascote", '
+        '{"humor": "digitando|feliz|surpreso|doidao|pensando|animado|bravo|triste", '
+        '"resumo_balao": "frase curta até 140 chars para o balão do mascote", '
         '"explicacao": "explicação objetiva do erro ou dúvida", '
         '"passos": ["passo 1", "passo 2", "passo 3"], '
-        '"contingencia": "sugestão de contingência se houver instabilidade SEFAZ ou vazio"}'
+        '"contingencia": "sugestão de contingência ou orientação prática se aplicável, ou vazio"}'
     )
     user_prompt = (
         f"Personagem ativo do mascote: {personagem}\n"
-        f"Contexto fiscal atual (SEFAZ/NFS-e): {ctx_texto}\n"
-        f"Dúvida / erro do atendente:\n{pergunta_limpa}"
+        f"Forma / transformação ativa: {forma_limpa or 'padrao'}\n"
+        f"Categoria do evento: {categoria_limpa or 'suporte'}\n"
+        f"Perfil do personagem: {perfil_texto}\n"
+        f"Contexto operacional / fiscal atual: {ctx_texto}\n"
+        f"Solicitação / dúvida / erro:\n{pergunta_limpa}"
     )
 
     try:
-        bruto = _chamar_provedor_ia(system_prompt, user_prompt, cfg)
+        bruto, modelo_usado, usou_reserva = _chamar_provedor_ia(system_prompt, user_prompt, cfg)
         parsed = _extrair_json_objeto(bruto)
         if parsed:
             passos_raw = parsed.get("passos")
@@ -204,21 +325,26 @@ def consultar_suporte_fiscal(
             explicacao = str(parsed.get("explicacao") or bruto).strip()
             resumo = str(parsed.get("resumo_balao") or explicacao[:130]).strip()[:140]
             contingencia = str(parsed.get("contingencia") or "").strip()
+            humor = _normalizar_humor(parsed.get("humor"), padrao="pensando")
             return {
                 "modo": "ia",
                 "provider": cfg["provider"],
-                "model": cfg["model"],
+                "model": modelo_usado,
+                "usou_reserva": usou_reserva,
+                "humor": humor,
                 "resumo_balao": resumo,
                 "explicacao": explicacao,
                 "passos": passos,
                 "contingencia": contingencia,
             }
 
-        resumo = bruto.splitlines()[0].strip()[:140] if bruto.splitlines() else "Dúvida fiscal analisada."
+        resumo = bruto.splitlines()[0].strip()[:140] if bruto.splitlines() else "Consulta analisada."
         return {
             "modo": "ia",
             "provider": cfg["provider"],
-            "model": cfg["model"],
+            "model": modelo_usado,
+            "usou_reserva": usou_reserva,
+            "humor": "pensando",
             "resumo_balao": resumo,
             "explicacao": bruto,
             "passos": [],
@@ -230,18 +356,20 @@ def consultar_suporte_fiscal(
             "modo": "fallback_local",
             "provider": cfg["provider"],
             "model": cfg["model"],
+            "usou_reserva": False,
+            "humor": "pensando",
             "motivo_fallback": motivo,
-            "resumo_balao": "IA indisponível no momento — confira o passo a passo local.",
+            "resumo_balao": "Sem IA ativa agora — usando guia padrão local do sistema.",
             "explicacao": (
-                f"Não foi possível consultar a IA ({motivo}). "
-                "Verifique cStat/XML, cadastro/CFOP/CST no Firebird e status da SEFAZ."
+                f"Modo fallback ativo ({motivo}). "
+                "Verifique código/mensagem do erro, cadastro/CFOP/CST/XML no Firebird e status dos serviços."
             ),
             "passos": [
-                "Identifique o código cStat ou mensagem exata da rejeição/erro.",
-                "Confira XML, chave, série, número, NCM/CFOP/CST e dados no Firebird.",
-                "Se houver falha de comunicação com a SEFAZ, avalie contingência (SVC-AN/SVC-RS/EPEC/NFC-e offline).",
+                "Identifique o código de erro/rejeição (ex.: cStat) ou o evento reportado.",
+                "Confira XML, chave, numeração, parâmetros fiscais e dados no Firebird.",
+                "Se houver instabilidade externa, avalie contingência ou consulte o painel de monitoramento.",
             ],
-            "contingencia": "Avaliar SVC-AN / SVC-RS / EPEC (NF-e) ou contingência offline (NFC-e) se houver falha no autorizador.",
+            "contingencia": "Avaliar contingência aplicável (SVC-AN / SVC-RS / EPEC / NFC-e offline) em caso de falha no autorizador.",
         }
 
 
@@ -249,74 +377,95 @@ def obter_frases_dinamicas(
     personagem: str = "robo",
     contexto_fiscal: dict[str, Any] | None = None,
     forcar_atualizacao: bool = False,
+    forma: str = "",
+    perfil_resumo: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     personagem_limpo = (personagem or "robo").strip().lower()
+    forma_limpa = (forma or "").strip().lower()
     cfg = _obter_config_ia()
-    agora = time.monotonic()
 
-    with _CACHE_LOCK:
-        entrada = _FRASES_CACHE.get(personagem_limpo)
-        if not forcar_atualizacao and entrada and entrada[0] > agora:
-            return {
-                "personagem": personagem_limpo,
-                "cache_hit": True,
-                "expira_em_segundos": int(entrada[0] - agora),
-                "frases": entrada[1],
-            }
+    ctx = dict(contexto_fiscal or {})
+    humor_alvo = _normalizar_humor(
+        ctx.get("humor_alvo") or (perfil_resumo or {}).get("humor") or ctx.get("humor"),
+        padrao="feliz",
+    )
+    quantidade_alvo = max(
+        1,
+        min(
+            30,
+            int(
+                (perfil_resumo or {}).get("quantidade")
+                or ctx.get("quantidade")
+                or 12
+            ),
+        ),
+    )
+    evitar_frases = [
+        str(f).strip()
+        for f in (ctx.get("evitar_frases") or [])
+        if str(f).strip()
+    ][:40]
+    ctx_limpo = {
+        k: v
+        for k, v in ctx.items()
+        if k not in {"evitar_frases", "humor_alvo"}
+    }
+
+    if cfg["provider"] in _PROVEDORES_EXIGEM_KEY and not cfg["api_key"]:
+        return {
+            "personagem": personagem_limpo,
+            "forma": forma_limpa,
+            "cache_hit": False,
+            "fallback": True,
+            "expira_em_segundos": 0,
+            "frases": [],
+        }
 
     system_prompt = (
-        "Você cria falas curtas e divertidas para um mascote 3D de suporte fiscal "
-        "(NF-e, NFC-e, NFS-e, SPED Fiscal e Firebird) no sistema HETOSOFT. "
+        "Você cria falas curtas, naturais e fiéis à personalidade e ao humor do personagem "
+        "para um balão de diálogo na tela. Foque na reação, atitude e personalidade do personagem "
+        "no humor solicitado; só mencione sistema ou cenário técnico se estiver explícito no contexto.\n"
+        "Evite repetir ideias ou estruturas das frases listadas para evitar.\n"
         "Retorne APENAS um JSON válido no formato:\n"
-        '{"frases": [{"humor": "normal|feliz|surpreso|doidao", "texto": "frase até 110 chars"}]}'
+        '{"frases": [{"humor": "humor_solicitado", "texto": "frase curta até 110 chars"}]}'
     )
     user_prompt = (
-        f"Gere 16 frases curtas em português com a personalidade do personagem '{personagem_limpo}' "
-        f"relacionadas ao dia a dia de suporte fiscal e Firebird. "
-        f"Contexto atual: {json.dumps(contexto_fiscal or {}, ensure_ascii=False)}"
+        f"Gere {quantidade_alvo} frases curtas inéditas em português para o personagem '{personagem_limpo}' "
+        f"(forma ativa: '{forma_limpa or 'padrao'}', humor: '{humor_alvo}').\n"
+        f"Perfil: {json.dumps(perfil_resumo or {}, ensure_ascii=False)}\n"
+        f"Contexto: {json.dumps(ctx_limpo, ensure_ascii=False)}\n"
+        f"Frases já usadas para NÃO repetir nem parafrasear: {json.dumps(evitar_frases, ensure_ascii=False)}"
     )
 
     try:
-        bruto = _chamar_provedor_ia(system_prompt, user_prompt, cfg)
+        bruto, modelo_usado, usou_reserva = _chamar_provedor_ia(system_prompt, user_prompt, cfg)
         parsed = _extrair_json_objeto(bruto)
         frases_limpas: list[dict[str, str]] = []
         if parsed and isinstance(parsed.get("frases"), list):
-            humores_validos = {"normal", "feliz", "surpreso", "doidao"}
             for item in parsed["frases"]:
                 if not isinstance(item, dict):
                     continue
                 texto = str(item.get("texto") or "").strip()[:120]
-                humor = str(item.get("humor") or "normal").strip().lower()
-                if humor not in humores_validos:
-                    humor = "normal"
+                humor = _normalizar_humor(item.get("humor"), padrao=humor_alvo)
                 if texto:
                     frases_limpas.append({"humor": humor, "texto": texto})
 
         if frases_limpas:
-            with _CACHE_LOCK:
-                _FRASES_CACHE[personagem_limpo] = (agora + cfg["ttl_seconds"], frases_limpas)
             return {
                 "personagem": personagem_limpo,
+                "forma": forma_limpa,
+                "model": modelo_usado,
+                "usou_reserva": usou_reserva,
                 "cache_hit": False,
-                "expira_em_segundos": cfg["ttl_seconds"],
-                "frases": frases_limpas,
+                "expira_em_segundos": 0,
+                "frases": frases_limpas[:quantidade_alvo],
             }
     except Exception:
         pass
 
-    with _CACHE_LOCK:
-        anterior = _FRASES_CACHE.get(personagem_limpo)
-        if anterior:
-            return {
-                "personagem": personagem_limpo,
-                "cache_hit": True,
-                "stale": True,
-                "expira_em_segundos": max(0, int(anterior[0] - agora)),
-                "frases": anterior[1],
-            }
-
     return {
         "personagem": personagem_limpo,
+        "forma": forma_limpa,
         "cache_hit": False,
         "fallback": True,
         "expira_em_segundos": 0,

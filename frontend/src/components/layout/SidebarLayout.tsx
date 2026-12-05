@@ -1,3 +1,4 @@
+// Caminho: frontend/src/components/layout/SidebarLayout.tsx
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AppConfig } from '../../features/links-board/types';
 import type { RotaMenu } from '../../types/navigation';
@@ -265,6 +266,21 @@ export function SidebarLayout({
               <span className={styles['sidebar__label']}>Clientes</span>
             </span>
             <span className={styles['sidebar__badge']}>Em breve</span>
+          </button>
+
+          <button
+            type="button"
+            title="Debug Mascote"
+            className={joinClasses(
+              styles['sidebar__item'],
+              rotaAtiva === 'mascote_debug' && styles['sidebar__item--active'],
+            )}
+            onClick={() => handleNavegar('mascote_debug')}
+          >
+            <span className={styles['sidebar__item-main']}>
+              <span className={styles['sidebar__icon']} aria-hidden="true">🧪</span>
+              <span className={styles['sidebar__label']}>Debug Mascote</span>
+            </span>
           </button>
         </nav>
       </aside>

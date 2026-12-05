@@ -1,7 +1,7 @@
+// Caminho: frontend/src/features/mascote/components/MascoteCena3D.tsx
 import {
   Component,
   Suspense,
-  useEffect,
   useMemo,
   useRef,
   type ErrorInfo,
@@ -10,28 +10,20 @@ import {
 } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
-import { Color, MathUtils, type Group, type Mesh, type Object3D } from 'three';
-import { MODELOS_GLB } from '../modelos/catalogoModelos';
-import type {
-  FreezaFormaId,
-  GokuFormaId,
-  MascoteHumor,
-  MascotePersonagemId,
-  SanguiniusFormaId,
-} from '../types/mascote';
-import { Goku3D } from './personagens/Goku3D';
-import { Freeza3D } from './personagens/Freeza3D';
-import { Boo3D } from './personagens/Boo3D';
-import { Robo3D } from './personagens/Robo3D';
-import { Gato3D } from './personagens/Gato3D';
-import { Dev3D } from './personagens/Dev3D';
-import { Faustao3D } from './personagens/Faustao3D';
-import { Fudencio3D } from './personagens/Fudencio3D';
-import { Manteiga3D } from './personagens/Manteiga3D';
-import { Sanguinius3D } from './personagens/Sanguinius3D';
-import { EnergyAura } from './mascotCore/effects/EnergyAura';
-import { LightningArcs } from './mascotCore/effects/LightningArcs';
-import { GOKU_FORMAS } from './mascotCore/formasConfig';
+import { Box3, Color, MathUtils, Vector3, type Group, type Object3D } from 'three';
+import { clone as clonarComEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import type { MascoteHumor, MascotePersonagemId } from '../types/mascote';
+import {
+  obterDefinicaoPersonagem,
+  REGISTRO_PERSONAGENS,
+} from '../personagens/registroPersonagens';
+import {
+  GOKU_FORMAS_CONFIG,
+  type GokuFormaId,
+} from '../personagens/goku/config';
+import { GokuEfeitos } from '../personagens/goku/efeitos';
+import type { FreezaFormaId } from '../personagens/freeza/config';
+import type { SanguiniusFormaId } from '../personagens/sanguinius/config';
 
 export interface MascoteCena3DProps {
   personagem: MascotePersonagemId;
@@ -42,19 +34,10 @@ export interface MascoteCena3DProps {
   size?: number;
   falando?: boolean;
   olhar: { x: number; y: number };
+  modelosGlb?: Partial<Record<string, string>>;
 }
 
-function limparCloneGlb(raiz: Object3D | null) {
-  if (!raiz) return;
-  raiz.traverse((obj) => {
-    const malha = obj as Mesh;
-    if (malha.geometry) malha.geometry.dispose();
-    if (malha.material) {
-      const materiais = Array.isArray(malha.material) ? malha.material : [malha.material];
-      for (const mat of materiais) mat.dispose();
-    }
-  });
-}
+const URLS_GLB_PADRAO: Partial<Record<string, string>> = {};
 
 interface ErrorBoundaryProps {
   fallback: ReactNode;
@@ -65,7 +48,10 @@ interface ErrorBoundaryState {
   falhou: boolean;
 }
 
-class ErroModeloGlbBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+class ErroModeloGlbBoundary extends Component<
+  ErrorBoundaryProps,
+  ErrorBoundaryState
+> {
   state: ErrorBoundaryState = { falhou: false };
 
   static getDerivedStateFromError(): ErrorBoundaryState {
@@ -73,7 +59,7 @@ class ErroModeloGlbBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryS
   }
 
   componentDidCatch(_error: Error, _info: ErrorInfo) {
-    // fallback automático para o boneco 3D procedural do personagem
+    // Fallback automatico para o componente 3D do personagem
   }
 
   componentDidUpdate(prevProps: ErrorBoundaryProps) {
@@ -86,6 +72,30 @@ class ErroModeloGlbBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryS
     if (this.state.falhou) return this.props.fallback;
     return this.props.children;
   }
+}
+
+function normalizarCenaGlb(clone: Object3D, alturaAlvo = 1.95) {
+  clone.position.set(0, 0, 0);
+  clone.rotation.set(0, 0, 0);
+  clone.scale.setScalar(1);
+  clone.updateMatrixWorld(true);
+
+  const box = new Box3().setFromObject(clone);
+  const tamanho = new Vector3();
+  box.getSize(tamanho);
+
+  const maiorDimensao = Math.max(tamanho.y, tamanho.x, tamanho.z, 0.0001);
+  const escala = alturaAlvo / maiorDimensao;
+  clone.scale.setScalar(escala);
+  clone.updateMatrixWorld(true);
+
+  const boxEscalado = new Box3().setFromObject(clone);
+  const centro = new Vector3();
+  boxEscalado.getCenter(centro);
+
+  clone.position.x = -centro.x;
+  clone.position.z = -centro.z;
+  clone.position.y = -0.82 - boxEscalado.min.y;
 }
 
 function ModeloExternoGlb({
@@ -107,9 +117,9 @@ function ModeloExternoGlb({
   vivo.current = { humor, olhar };
 
   const { cenaClonada, headBone, headRestX, headRestY } = useMemo(() => {
-    const clone = scene.clone(true);
-    clone.position.set(0, -0.78, 0);
-    clone.scale.setScalar(0.98);
+    // mantém a malha ligada aos ossos em modelos .glb com esqueleto
+    const clone = clonarComEsqueleto(scene);
+    normalizarCenaGlb(clone, 1.95);
 
     let foundHead: Object3D | null = null;
     clone.traverse((obj) => {
@@ -126,12 +136,6 @@ function ModeloExternoGlb({
       headRestY: headObj ? headObj.rotation.y : 0,
     };
   }, [scene]);
-
-  useEffect(() => {
-    return () => {
-      limparCloneGlb(cenaClonada);
-    };
-  }, [cenaClonada]);
 
   useFrame((state, rawDelta) => {
     const raiz = raizRef.current;
@@ -164,32 +168,30 @@ function ModeloExternoGlb({
     }
   });
 
-  const gokuCfg = GOKU_FORMAS[formaGoku] ?? GOKU_FORMAS.base;
+  const gokuCfg = GOKU_FORMAS_CONFIG[formaGoku] ?? GOKU_FORMAS_CONFIG.base;
   const mostrarAuraGoku = personagem === 'goku' && gokuCfg.auraOpacidade > 0;
 
   return (
     <group ref={raizRef}>
-      {mostrarAuraGoku && (
-        <>
-          <EnergyAura
-            visible
-            outerColor={gokuCfg.auraExterna}
-            innerColor={gokuCfg.auraInterna}
-            opacity={gokuCfg.auraOpacidade}
-            speed={gokuCfg.auraVelocidade}
-            turbulence={gokuCfg.auraTurbulencia}
-            particleColor={gokuCfg.particulasCor}
-            particleCount={gokuCfg.particulasQtd}
-          />
-          <LightningArcs
-            visible={Boolean(gokuCfg.temRaios)}
-            color={gokuCfg.corRaios}
-            intensity={gokuCfg.intensidadeRaios}
-          />
-        </>
-      )}
+      {mostrarAuraGoku && <GokuEfeitos cfg={gokuCfg} />}
       <primitive object={cenaClonada} />
     </group>
+  );
+}
+
+function resolverFormaAtiva(props: MascoteCena3DProps): string | undefined {
+  if (props.personagem === 'goku') return props.formaGoku ?? 'base';
+  if (props.personagem === 'freeza') return props.formaFreeza ?? 'final';
+  if (props.personagem === 'sanguinius') return props.formaSanguinius ?? 'base';
+  return undefined;
+}
+
+function resolverUrlGlb(props: MascoteCena3DProps): string | undefined {
+  const definicao = obterDefinicaoPersonagem(props.personagem);
+  return (
+    props.modelosGlb?.[props.personagem] ??
+    definicao.glbUrl ??
+    URLS_GLB_PADRAO[props.personagem]
   );
 }
 
@@ -201,46 +203,67 @@ const BonecoPorPersonagem: FC<MascoteCena3DProps> = ({
   formaSanguinius = 'base',
   falando = false,
   olhar,
+  modelosGlb,
 }) => {
-  switch (personagem) {
-    case 'goku':
-      return <Goku3D humor={humor} forma={formaGoku} falando={falando} olhar={olhar} />;
-    case 'freeza':
-      return <Freeza3D humor={humor} forma={formaFreeza} falando={falando} olhar={olhar} />;
-    case 'boo':
-      return <Boo3D humor={humor} falando={falando} olhar={olhar} />;
-    case 'gato':
-      return <Gato3D humor={humor} falando={falando} olhar={olhar} />;
-    case 'dev':
-      return <Dev3D humor={humor} falando={falando} olhar={olhar} />;
-    case 'faustao':
-      return <Faustao3D humor={humor} falando={falando} olhar={olhar} />;
-    case 'fudencio':
-      return <Fudencio3D humor={humor} falando={falando} olhar={olhar} />;
-    case 'manteiga':
-      return <Manteiga3D humor={humor} falando={falando} olhar={olhar} />;
-    case 'sanguinius':
-      return (
-        <Sanguinius3D humor={humor} forma={formaSanguinius} falando={falando} olhar={olhar} />
-      );
-    case 'robo':
-    default:
-      return <Robo3D humor={humor} falando={falando} olhar={olhar} />;
-  }
+  const definicao = obterDefinicaoPersonagem(personagem);
+  const Componente3D =
+    definicao.componente3D ?? REGISTRO_PERSONAGENS.robo?.componente3D;
+
+  if (!Componente3D) return null;
+
+  const forma = resolverFormaAtiva({
+    personagem,
+    humor,
+    formaGoku,
+    formaFreeza,
+    formaSanguinius,
+    falando,
+    olhar,
+    modelosGlb,
+  });
+
+  const glbUrl = resolverUrlGlb({
+    personagem,
+    humor,
+    formaGoku,
+    formaFreeza,
+    formaSanguinius,
+    falando,
+    olhar,
+    modelosGlb,
+  });
+
+  return (
+    <Componente3D
+      humor={humor}
+      forma={forma}
+      falando={falando}
+      olhar={olhar}
+      glbUrl={glbUrl}
+    />
+  );
 };
 
-function calcularDimensaoAutomatica(baseSize: number) {
-  const multiplicador = 1.38;
+const ESCALA_PADRAO = 1.38;
+
+function calcularDimensaoAutomatica(baseSize: number, personagem: MascotePersonagemId) {
+  // cada boneco define o próprio tamanho no registro; miniaturas usam sempre o padrão
+  const escalaDoBoneco = obterDefinicaoPersonagem(personagem).escalaWidget;
+  const multiplicador = baseSize >= 100 ? (escalaDoBoneco ?? ESCALA_PADRAO) : ESCALA_PADRAO;
   const largura = Math.max(88, Math.round(baseSize * multiplicador));
-  const altura = Math.max(100, Math.round(baseSize * multiplicador + (baseSize >= 100 ? 22 : 14)));
+  const altura = Math.max(
+    100,
+    Math.round(baseSize * multiplicador + (baseSize >= 100 ? 22 : 14))
+  );
   return { largura, altura };
 }
 
 export const MascoteCena3D: FC<MascoteCena3DProps> = (props) => {
   const baseTamanho = props.size ?? 144;
   const formaGoku = props.formaGoku ?? 'base';
-  const { largura, altura } = calcularDimensaoAutomatica(baseTamanho);
-  const urlGlb = MODELOS_GLB[props.personagem];
+  const { largura, altura } = calcularDimensaoAutomatica(baseTamanho, props.personagem);
+  const usarGlbExternoNoContainer = props.personagem !== 'sanguinius';
+  const urlGlb = usarGlbExternoNoContainer ? resolverUrlGlb(props) : undefined;
   const fallbackPersonagem = <BonecoPorPersonagem {...props} />;
   const isMiniatura = baseTamanho < 100;
 
@@ -258,10 +281,10 @@ export const MascoteCena3D: FC<MascoteCena3DProps> = (props) => {
         gl.setClearColor(new Color(0x000000), 0);
       }}
     >
-      <ambientLight intensity={0.34} />
-      <hemisphereLight args={['#f8fafc', '#1e293b', 0.34]} />
-      <directionalLight position={[2.6, 3.8, 3.8]} intensity={1.35} color="#ffffff" />
-      <directionalLight position={[-2.8, 1.8, -2.6]} intensity={0.48} color="#e0f2fe" />
+      <ambientLight intensity={0.45} />
+      <hemisphereLight args={['#f8fafc', '#1e293b', 0.45]} />
+      <directionalLight position={[2.6, 3.8, 3.8]} intensity={1.45} color="#ffffff" />
+      <directionalLight position={[-2.8, 1.8, -2.6]} intensity={0.55} color="#e0f2fe" />
 
       {urlGlb ? (
         <ErroModeloGlbBoundary fallback={fallbackPersonagem}>
