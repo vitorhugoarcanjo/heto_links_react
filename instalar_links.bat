@@ -114,6 +114,7 @@ if exist "%ROOT%\.git\HEAD" (
         goto ERROR
     )
     echo Clonando em pasta temporaria...
+    echo Se o repositorio for privado, uma janela de login do GitHub pode abrir.
     git clone "%REPO%" "%STAGE%"
     if errorlevel 1 goto ERROR_CLONE
 
@@ -125,6 +126,7 @@ if exist "%ROOT%\.git\HEAD" (
 if not exist "%ROOT%\backend\" goto ERROR_LAYOUT
 if not exist "%ROOT%\frontend\package.json" goto ERROR_LAYOUT
 echo [OK] Estrutura do projeto encontrada.
+call :PREPARE_ENV
 
 rem ---------------------------------------------------------------
 echo.
@@ -248,7 +250,7 @@ exit /b 1
 :REFRESH_PATH
 set "NEWPATH="
 for /f "usebackq delims=" %%A in (`powershell -NoProfile -Command "[Environment]::ExpandEnvironmentVariables([Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User'))" 2^>nul`) do set "NEWPATH=%%A"
-if defined NEWPATH set "PATH=%NEWPATH%;%PATH%"
+if defined NEWPATH set "PATH=%NEWPATH%"
 set "PATH=%PATH%;%ProgramFiles%\Git\cmd;%ProgramFiles%\nodejs;%LocalAppData%\Programs\Python\Launcher"
 exit /b 0
 
@@ -297,6 +299,27 @@ exit /b 0
 :COPY_PROJECT
 robocopy "%STAGE%" "%ROOT%" /E /R:2 /W:2 /XF "%SELF%"
 if errorlevel 8 exit /b 1
+exit /b 0
+
+:PREPARE_ENV
+if exist "%ROOT%\backend\.env" goto ENV_JA_EXISTE
+if exist "%ROOT%\backend\.env.example" goto ENV_COPIA_BACKEND
+if exist "%ROOT%\.env.example" goto ENV_COPIA_RAIZ
+echo [AVISO] Nao ha .env nem .env.example no projeto.
+echo         Se o sistema usar chaves ou senhas, crie o arquivo .env manualmente.
+exit /b 0
+:ENV_JA_EXISTE
+echo [OK] .env do backend ja existe.
+exit /b 0
+:ENV_COPIA_BACKEND
+copy /y "%ROOT%\backend\.env.example" "%ROOT%\backend\.env" >nul
+echo [AVISO] backend\.env criado a partir do .env.example.
+echo         Abra esse arquivo e preencha suas chaves antes de usar a IA.
+exit /b 0
+:ENV_COPIA_RAIZ
+copy /y "%ROOT%\.env.example" "%ROOT%\.env" >nul
+echo [AVISO] .env criado a partir do .env.example.
+echo         Abra esse arquivo e preencha suas chaves antes de usar a IA.
 exit /b 0
 
 rem ================================================================
