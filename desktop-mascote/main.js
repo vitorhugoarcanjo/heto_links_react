@@ -3,55 +3,128 @@ process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = 'true';
 const { app, BrowserWindow, ipcMain, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
+
+// ---------------------------------------------------------------
+// LOG (mascote-log.txt, ao lado do main.js): serve para descobrir
+// por que o mascote nao abre em um PC especifico.
+// ---------------------------------------------------------------
+const LOG_FILE = path.join(__dirname, 'mascote-log.txt');
+try {
+  if (fs.existsSync(LOG_FILE) && fs.statSync(LOG_FILE).size > 512 * 1024) {
+    fs.writeFileSync(LOG_FILE, '', 'utf8');
+  }
+} catch {
+  // ignora
+}
+
+function log(nivel, ...args) {
+  const texto = args
+    .map((a) => (a instanceof Error ? a.stack || a.message : String(a)))
+    .join(' ');
+  const linha = `[${new Date().toISOString()}] [${nivel}] ${texto}`;
+  if (nivel === 'ERRO') console.error(linha);
+  else console.log(linha);
+  try {
+    fs.appendFileSync(LOG_FILE, linha + '\n', 'utf8');
+  } catch {
+    // ignora
+  }
+}
 
 let uIOhook = null;
 try {
   ({ uIOhook } = require('uiohook-napi'));
 } catch (err) {
-  console.warn(
-    '[Mascote] uiohook-napi nao carregado (teclado/cliques fora do Electron nao serao capturados):',
+  log(
+    'AVISO',
+    'uiohook-napi nao carregado (teclado/cliques fora do Electron nao serao capturados):',
     err.message
   );
 }
 
 const STATE_FILE = path.join(__dirname, 'mascote-window-state.json');
+// Criado sozinho quando a GPU falha: o mascote passa a abrir sem aceleracao.
+// Para tentar a GPU de novo, apague este arquivo.
+const GPU_FLAG_FILE = path.join(__dirname, 'mascote-sem-gpu.flag');
 const DEFAULT_BOUNDS = { width: 280, height: 240 };
 const LIMITES_JANELA = { minW: 200, minH: 160, maxW: 820, maxH: 760 };
 
-const MASCOTE_URL =
-  process.env.MASCOTE_URL || 'http://127.0.0.1:5173/?mascote=1';
+// Se MASCOTE_URL nao for definida, tenta 127.0.0.1, localhost e [::1]
+// (em alguns PCs o Vite escuta so em IPv6).
+const URL_ENV = process.env.MASCOTE_URL;
+const URLS_CANDIDATAS = URL_ENV
+  ? [URL_ENV]
+  : [
+      'http://127.0.0.1:5173/?mascote=1',
+      'http://localhost:5173/?mascote=1',
+      'http://[::1]:5173/?mascote=1',
+    ];
+
+// ---------------------------------------------------------------
+// MODO SEM GPU (precisa ser decidido antes do app ficar pronto)
+// ---------------------------------------------------------------
+const SEM_GPU = process.env.MASCOTE_SEM_GPU === '1' || fs.existsSync(GPU_FLAG_FILE);
+if (SEM_GPU) {
+  app.disableHardwareAcceleration();
+  app.commandLine.appendSwitch('enable-unsafe-swiftshader');
+  log('AVISO', 'Modo SEM GPU ativo (WebGL por software; pode ser mais lento).');
+}
 
 let mainWindow = null;
 let saveBoundsTimer = null;
 let hookStarted = false;
 let ultimoPontoCursor = null;
+let indiceUrl = 0;
+let tentativasCarga = 0;
+let timerNovaTentativa = null;
+
+function janelaValida(win) {
+  return win && !win.isDestroyed() && !win.webContents.isDestroyed();
+}
+
+// Exige pelo menos 100x100 px da janela dentro da area util de algum monitor.
+function boundsVisiveis(b) {
+  return screen.getAllDisplays().some((display) => {
+    const a = display.workArea;
+    const largura = Math.min(b.x + b.width, a.x + a.width) - Math.max(b.x, a.x);
+    const altura = Math.min(b.y + b.height, a.y + a.height) - Math.max(b.y, a.y);
+    return largura >= 100 && altura >= 100;
+  });
+}
+
+function posicaoPadrao() {
+  const primary = screen.getPrimaryDisplay().workArea;
+  return {
+    x: primary.x + primary.width - DEFAULT_BOUNDS.width - 36,
+    y: primary.y + primary.height - DEFAULT_BOUNDS.height - 36,
+    width: DEFAULT_BOUNDS.width,
+    height: DEFAULT_BOUNDS.height,
+  };
+}
 
 function lerEstadoJanela() {
   try {
     if (!fs.existsSync(STATE_FILE)) return null;
     const raw = fs.readFileSync(STATE_FILE, 'utf8');
     const parsed = JSON.parse(raw);
-    if (typeof parsed.x !== 'number' || typeof parsed.y !== 'number') return null;
+    if (!Number.isFinite(parsed.x) || !Number.isFinite(parsed.y)) return null;
 
-    const displays = screen.getAllDisplays();
-    const visivelEmAlgumMonitor = displays.some((display) => {
-      const { x, y, width, height } = display.bounds;
-      return (
-        parsed.x + 60 >= x &&
-        parsed.x <= x + width - 40 &&
-        parsed.y + 40 >= y &&
-        parsed.y <= y + height - 40
-      );
-    });
+    const largura = Number.isFinite(parsed.width) ? parsed.width : DEFAULT_BOUNDS.width;
+    const altura = Number.isFinite(parsed.height) ? parsed.height : DEFAULT_BOUNDS.height;
 
-    if (!visivelEmAlgumMonitor) return null;
-
-    return {
+    const bounds = {
       x: Math.round(parsed.x),
       y: Math.round(parsed.y),
-      width: typeof parsed.width === 'number' ? parsed.width : DEFAULT_BOUNDS.width,
-      height: typeof parsed.height === 'number' ? parsed.height : DEFAULT_BOUNDS.height,
+      width: Math.round(Math.max(LIMITES_JANELA.minW, Math.min(LIMITES_JANELA.maxW, largura))),
+      height: Math.round(Math.max(LIMITES_JANELA.minH, Math.min(LIMITES_JANELA.maxH, altura))),
     };
+
+    if (!boundsVisiveis(bounds)) {
+      log('AVISO', 'Posicao salva fora da tela; usando posicao padrao.', JSON.stringify(bounds));
+      return null;
+    }
+    return bounds;
   } catch {
     return null;
   }
@@ -67,13 +140,9 @@ function salvarEstadoJanela(win) {
       const bounds = win.getBounds();
       fs.writeFileSync(STATE_FILE, JSON.stringify(bounds, null, 2), 'utf8');
     } catch (err) {
-      console.error('[Mascote] Falha ao salvar posicao da janela:', err.message);
+      log('ERRO', 'Falha ao salvar posicao da janela:', err.message);
     }
   }, 180);
-}
-
-function janelaValida(win) {
-  return win && !win.isDestroyed() && !win.webContents.isDestroyed();
 }
 
 // No Windows o uIOhook entrega coordenadas fisicas; o Electron usa DIP.
@@ -210,16 +279,40 @@ function redimensionarJanela(win, largura, altura) {
   win.setBounds({ x: novoX, y: novoY, width: novaW, height: novaH });
 }
 
-function criarJanelaMascote() {
-  const salvo = lerEstadoJanela();
-  const primary = screen.getPrimaryDisplay().workArea;
+// ---------------------------------------------------------------
+// CARGA DA PAGINA COM NOVAS TENTATIVAS
+// ---------------------------------------------------------------
+function paginaAviso(titulo, detalhe) {
+  const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  const html =
+    '<html><body style="margin:8px;padding:12px;border-radius:12px;' +
+    'font:12px Segoe UI,Arial,sans-serif;color:#fff;background:rgba(15,23,42,.92)">' +
+    `<b>${esc(titulo)}</b><br><span style="opacity:.8">${esc(detalhe)}</span></body></html>`;
+  return 'data:text/html;charset=utf-8,' + encodeURIComponent(html);
+}
 
-  const initialBounds = salvo || {
-    x: primary.x + primary.width - DEFAULT_BOUNDS.width - 36,
-    y: primary.y + primary.height - DEFAULT_BOUNDS.height - 36,
-    width: DEFAULT_BOUNDS.width,
-    height: DEFAULT_BOUNDS.height,
-  };
+function carregarMascote(win) {
+  if (!janelaValida(win)) return;
+  const url = URLS_CANDIDATAS[indiceUrl % URLS_CANDIDATAS.length];
+  log('INFO', `Carregando URL (tentativa ${tentativasCarga + 1}): ${url}`);
+  win.loadURL(url).catch(() => {
+    // o did-fail-load cuida do aviso e da nova tentativa
+  });
+}
+
+function agendarNovaTentativa(win) {
+  if (timerNovaTentativa) return;
+  tentativasCarga += 1;
+  indiceUrl += 1;
+  const espera = Math.min(5000, 1000 + tentativasCarga * 500);
+  timerNovaTentativa = setTimeout(() => {
+    timerNovaTentativa = null;
+    carregarMascote(win);
+  }, espera);
+}
+
+function criarJanelaMascote() {
+  const initialBounds = lerEstadoJanela() || posicaoPadrao();
 
   const win = new BrowserWindow({
     ...initialBounds,
@@ -241,19 +334,51 @@ function criarJanelaMascote() {
     },
   });
 
+  mainWindow = win;
+  tentativasCarga = 0;
+  indiceUrl = 0;
+
   win.setAlwaysOnTop(true, 'screen-saver');
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
 
-  win.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL) => {
-    console.error(
-      `[Mascote] Falha ao carregar ${validatedURL}: ${errorDescription} (${errorCode})`
-    );
+  win.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    if (isMainFrame === false || errorCode === -3) return; // -3 = navegacao interrompida
+    log('ERRO', `Falha ao carregar ${validatedURL}: ${errorDescription} (${errorCode})`);
+    if (!janelaValida(win)) return;
+    win
+      .loadURL(
+        paginaAviso(
+          'Mascote aguardando o servidor...',
+          `Nao foi possivel abrir ${validatedURL}. Tentando de novo (inicie o front com iniciar_pc_local.bat).`
+        )
+      )
+      .catch(() => {});
+    agendarNovaTentativa(win);
   });
 
-  win.webContents.on('console-message', (_event, level, message, line, sourceId) => {
-    if (level >= 2) {
-      console.error(`[Mascote Renderer] ${message} (${sourceId}:${line})`);
+  win.webContents.on('did-finish-load', () => {
+    if (!janelaValida(win)) return;
+    const atual = win.webContents.getURL();
+    if (atual.startsWith('data:')) return;
+    tentativasCarga = 0;
+    log('INFO', `Pagina carregada: ${atual}`);
+  });
+
+  win.webContents.on('render-process-gone', (_event, details) => {
+    log('ERRO', `Renderer encerrou: motivo=${details.reason} codigo=${details.exitCode}`);
+    if (details.reason !== 'clean-exit') {
+      setTimeout(() => carregarMascote(win), 1000);
     }
+  });
+
+  win.webContents.on('console-message', (event, level, message, line, sourceId) => {
+    // Electron 33 envia (event, level, message, line, sourceId); versoes novas enviam so o event
+    const nivel = event && event.level !== undefined ? event.level : level;
+    const texto = event && event.message !== undefined ? event.message : message;
+    const origem = event && event.sourceId !== undefined ? event.sourceId : sourceId;
+    const linha = event && event.lineNumber !== undefined ? event.lineNumber : line;
+    const erro = nivel === 'error' || nivel === 'warning' || (typeof nivel === 'number' && nivel >= 2);
+    if (erro) log('ERRO', `[Renderer] ${texto} (${origem}:${linha})`);
   });
 
   win.on('move', () => salvarEstadoJanela(win));
@@ -262,17 +387,27 @@ function criarJanelaMascote() {
 
   win.on('closed', () => {
     ultimoPontoCursor = null;
+    if (timerNovaTentativa) {
+      clearTimeout(timerNovaTentativa);
+      timerNovaTentativa = null;
+    }
     if (mainWindow === win) {
       mainWindow = null;
     }
   });
 
-  console.log(`[Mascote] Carregando URL: ${MASCOTE_URL}`);
-  win.loadURL(MASCOTE_URL);
-  iniciarEntradaGlobal(win);
-  iniciarMouseGlobal(win);
+  carregarMascote(win);
 
-  mainWindow = win;
+  try {
+    iniciarEntradaGlobal(win);
+  } catch (err) {
+    log('ERRO', 'Falha ao iniciar captura global de teclado/cliques:', err);
+  }
+  try {
+    iniciarMouseGlobal(win);
+  } catch (err) {
+    log('ERRO', 'Falha ao iniciar o rastreio global do mouse:', err);
+  }
 }
 
 ipcMain.on('mascote:set-ignore-mouse', (event, ignore, options) => {
@@ -341,25 +476,68 @@ ipcMain.on('mascote:mover-janela', (event, delta) => {
 });
 
 process.on('uncaughtException', (err) => {
-  console.error('[Mascote] Excecao nao tratada:', err);
+  log('ERRO', 'Excecao nao tratada:', err);
+});
+
+process.on('unhandledRejection', (err) => {
+  log('ERRO', 'Promise rejeitada sem tratamento:', err instanceof Error ? err : String(err));
+});
+
+// Se a GPU falhar, reinicia uma vez sem aceleracao (cria mascote-sem-gpu.flag).
+app.on('child-process-gone', (_event, details) => {
+  log('ERRO', `Processo filho encerrou: tipo=${details.type} motivo=${details.reason} codigo=${details.exitCode}`);
+  const motivosGrave = ['crashed', 'launch-failed', 'abnormal-exit'];
+  if (details.type === 'GPU' && !SEM_GPU && motivosGrave.includes(details.reason)) {
+    try {
+      fs.writeFileSync(GPU_FLAG_FILE, 'ativado apos falha da GPU\n', 'utf8');
+    } catch (err) {
+      log('ERRO', 'Nao foi possivel criar mascote-sem-gpu.flag:', err.message);
+    }
+    log('AVISO', 'Reiniciando o mascote sem aceleracao de GPU...');
+    app.relaunch();
+    app.exit(0);
+  }
 });
 
 const gotSingleLock = app.requestSingleInstanceLock();
 
 if (!gotSingleLock) {
+  log('AVISO', 'Ja existe um mascote aberto; esta instancia vai fechar e trazer a outra para a frente.');
   app.quit();
 } else {
   app.commandLine.appendSwitch('disable-http-cache');
-  app.commandLine.appendSwitch('ignore-gpu-blocklist');
+  if (!SEM_GPU) app.commandLine.appendSwitch('ignore-gpu-blocklist');
 
+  // Abrir de novo traz o mascote de volta, mesmo que esteja escondido ou fora da tela.
   app.on('second-instance', () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      if (!boundsVisiveis(mainWindow.getBounds())) {
+        mainWindow.setBounds(posicaoPadrao());
+      }
+      mainWindow.setAlwaysOnTop(true, 'screen-saver');
       mainWindow.focus();
+    } else if (app.isReady()) {
+      criarJanelaMascote();
     }
   });
 
   app.whenReady().then(() => {
+    try {
+      log(
+        'INFO',
+        `Mascote iniciando | electron=${process.versions.electron} chrome=${process.versions.chrome} ` +
+          `so=${process.platform} ${os.release()} | monitores=${screen
+            .getAllDisplays()
+            .map((d) => `${d.bounds.width}x${d.bounds.height}@${d.scaleFactor}`)
+            .join(',')} | semGpu=${SEM_GPU}`
+      );
+      log('INFO', `GPU: ${JSON.stringify(app.getGPUFeatureStatus())}`);
+    } catch (err) {
+      log('AVISO', 'Nao foi possivel registrar informacoes do sistema:', err.message);
+    }
+
     criarJanelaMascote();
 
     app.on('activate', () => {
