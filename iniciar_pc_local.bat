@@ -92,7 +92,8 @@ if exist "%RAIZ%\desktop-mascote\package.json" (
         node node_modules\electron\install.js
         popd
     )
-    start "Mascote Desktop" /D "%RAIZ%\desktop-mascote" cmd.exe /k "set \"MASCOTE_URL=%MASCOTE_URL%\" && npx electron ."
+    taskkill /F /IM electron.exe >nul 2>&1
+    start "Mascote Desktop" /D "%RAIZ%\desktop-mascote" cmd.exe /k "set \"MASCOTE_URL=%MASCOTE_URL%\" && set \"MASCOTE_SEM_GPU=1\" && npx electron ."
 ) else (
     echo [AVISO] Pasta desktop-mascote nao encontrada; seguindo sem a janela desktop.
 )
@@ -102,3 +103,6 @@ echo.
 echo Sistema iniciado! Abrindo %URL_FRONTEND%
 timeout /t 2 /nobreak >nul
 exit /b 0
+```[cite: 1]
+
+Testa esse `.bat` e me diz o que aparece no `mascote-log.txt` agora (principalmente `semGpu=true` e como fica a linha do `GPU:`).

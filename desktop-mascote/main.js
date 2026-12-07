@@ -6,8 +6,7 @@ const fs = require('fs');
 const os = require('os');
 
 // ---------------------------------------------------------------
-// LOG (mascote-log.txt, ao lado do main.js): serve para descobrir
-// por que o mascote nao abre em um PC especifico.
+// LOG (mascote-log.txt, ao lado do main.js)
 // ---------------------------------------------------------------
 const LOG_FILE = path.join(__dirname, 'mascote-log.txt');
 try {
@@ -44,15 +43,24 @@ try {
 }
 
 const STATE_FILE = path.join(__dirname, 'mascote-window-state.json');
-// Criado sozinho quando a GPU falha: o mascote passa a abrir sem aceleracao.
-// Para tentar a GPU de novo, apague este arquivo.
 const GPU_FLAG_FILE = path.join(__dirname, 'mascote-sem-gpu.flag');
 const DEFAULT_BOUNDS = { width: 280, height: 240 };
 const LIMITES_JANELA = { minW: 200, minH: 160, maxW: 820, maxH: 760 };
 
-// Se MASCOTE_URL nao for definida, tenta 127.0.0.1, localhost e [::1]
-// (em alguns PCs o Vite escuta so em IPv6).
-const URL_ENV = process.env.MASCOTE_URL;
+function garantirQueryMascote(rawUrl) {
+  const limpa = String(rawUrl || '').trim();
+  if (!limpa) return '';
+  try {
+    const parsed = new URL(limpa);
+    parsed.searchParams.set('mascote', '1');
+    return parsed.toString();
+  } catch {
+    if (/([?&])mascote=1(&|$)/.test(limpa)) return limpa;
+    return `${limpa}${limpa.includes('?') ? '&' : '?'}mascote=1`;
+  }
+}
+
+const URL_ENV = garantirQueryMascote(process.env.MASCOTE_URL);
 const URLS_CANDIDATAS = URL_ENV
   ? [URL_ENV]
   : [
@@ -62,13 +70,25 @@ const URLS_CANDIDATAS = URL_ENV
     ];
 
 // ---------------------------------------------------------------
-// MODO SEM GPU (precisa ser decidido antes do app ficar pronto)
+// MODO SEM GPU (antes do app ficar pronto)
+// Pode ser ligado por: variavel MASCOTE_SEM_GPU=1, argumento
+// --mascote-sem-gpu ou arquivo mascote-sem-gpu.flag.
 // ---------------------------------------------------------------
-const SEM_GPU = process.env.MASCOTE_SEM_GPU === '1' || fs.existsSync(GPU_FLAG_FILE);
+const SEM_GPU =
+  process.env.MASCOTE_SEM_GPU === '1' ||
+  process.argv.includes('--mascote-sem-gpu') ||
+  fs.existsSync(GPU_FLAG_FILE);
+
+app.commandLine.appendSwitch('disable-http-cache');
+
 if (SEM_GPU) {
   app.disableHardwareAcceleration();
+  app.commandLine.appendSwitch('enable-webgl');
+  app.commandLine.appendSwitch('ignore-gpu-blocklist');
   app.commandLine.appendSwitch('enable-unsafe-swiftshader');
-  log('AVISO', 'Modo SEM GPU ativo (WebGL por software; pode ser mais lento).');
+  app.commandLine.appendSwitch('use-gl', 'angle');
+  app.commandLine.appendSwitch('use-angle', 'swiftshader');
+  log('AVISO', 'Modo SEM GPU ativo (ANGLE SwiftShader).');
 }
 
 let mainWindow = null;
@@ -83,7 +103,12 @@ function janelaValida(win) {
   return win && !win.isDestroyed() && !win.webContents.isDestroyed();
 }
 
-// Exige pelo menos 100x100 px da janela dentro da area util de algum monitor.
+function webglDesligado(gpuStatus) {
+  if (!gpuStatus) return false;
+  const desligado = (s) => typeof s === 'string' && /(^disabled|_off$)/.test(s);
+  return desligado(gpuStatus.webgl) || desligado(gpuStatus.webgl2);
+}
+
 function boundsVisiveis(b) {
   return screen.getAllDisplays().some((display) => {
     const a = display.workArea;
@@ -145,7 +170,6 @@ function salvarEstadoJanela(win) {
   }, 180);
 }
 
-// No Windows o uIOhook entrega coordenadas fisicas; o Electron usa DIP.
 function converterPontoParaDip(x, y) {
   if (process.platform === 'win32' && typeof screen.screenToDipPoint === 'function') {
     try {
@@ -180,7 +204,7 @@ function iniciarEntradaGlobal(win) {
     const dentro = relX >= 0 && relY >= 0 && relX <= b.width && relY <= b.height;
 
     win.webContents.send('mascote:clique-global', {
-      button: e.button, // 1 = esquerdo, 2 = direito, 3 = meio
+      button: e.button,
       x: ponto.x,
       y: ponto.y,
       dentro,
@@ -200,7 +224,7 @@ function iniciarEntradaGlobal(win) {
       uIOhook.off('mousedown', onMousedown);
       uIOhook.stop();
     } catch {
-      // ignora erro no encerramento
+      // ignora
     }
   });
 }
@@ -253,8 +277,6 @@ function aplicarDeltaJanela(win, dx, dy) {
   win.setPosition(x + roundX, y + roundY);
 }
 
-// Redimensiona mantendo a borda de baixo e o centro horizontal no lugar,
-// para o boneco nao "pular" quando o balao cresce para cima.
 function redimensionarJanela(win, largura, altura) {
   if (!win || win.isDestroyed()) return;
   if (typeof largura !== 'number' || typeof altura !== 'number') return;
@@ -271,7 +293,6 @@ function redimensionarJanela(win, largura, altura) {
   let novoX = Math.round(centroX - novaW / 2);
   let novoY = Math.round(base - novaH);
 
-  // Mantem a janela dentro da area util do monitor onde ela esta.
   const area = screen.getDisplayMatching(atual).workArea;
   novoX = Math.max(area.x, Math.min(novoX, area.x + area.width - novaW));
   novoY = Math.max(area.y, Math.min(novoY, area.y + area.height - novaH));
@@ -279,11 +300,9 @@ function redimensionarJanela(win, largura, altura) {
   win.setBounds({ x: novoX, y: novoY, width: novaW, height: novaH });
 }
 
-// ---------------------------------------------------------------
-// CARGA DA PAGINA COM NOVAS TENTATIVAS
-// ---------------------------------------------------------------
 function paginaAviso(titulo, detalhe) {
-  const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  const esc = (t) =>
+    String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
   const html =
     '<html><body style="margin:8px;padding:12px;border-radius:12px;' +
     'font:12px Segoe UI,Arial,sans-serif;color:#fff;background:rgba(15,23,42,.92)">' +
@@ -293,11 +312,9 @@ function paginaAviso(titulo, detalhe) {
 
 function carregarMascote(win) {
   if (!janelaValida(win)) return;
-  const url = URLS_CANDIDATAS[indiceUrl % URLS_CANDIDATAS.length];
+  const url = garantirQueryMascote(URLS_CANDIDATAS[indiceUrl % URLS_CANDIDATAS.length]);
   log('INFO', `Carregando URL (tentativa ${tentativasCarga + 1}): ${url}`);
-  win.loadURL(url).catch(() => {
-    // o did-fail-load cuida do aviso e da nova tentativa
-  });
+  win.loadURL(url).catch(() => {});
 }
 
 function agendarNovaTentativa(win) {
@@ -327,7 +344,7 @@ function criarJanelaMascote() {
     minimizable: true,
     fullscreenable: false,
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
+      preload: path.resolve(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
       backgroundThrottling: false,
@@ -341,20 +358,23 @@ function criarJanelaMascote() {
   win.setAlwaysOnTop(true, 'screen-saver');
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
 
-  win.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
-    if (isMainFrame === false || errorCode === -3) return; // -3 = navegacao interrompida
-    log('ERRO', `Falha ao carregar ${validatedURL}: ${errorDescription} (${errorCode})`);
-    if (!janelaValida(win)) return;
-    win
-      .loadURL(
-        paginaAviso(
-          'Mascote aguardando o servidor...',
-          `Nao foi possivel abrir ${validatedURL}. Tentando de novo (inicie o front com iniciar_pc_local.bat).`
+  win.webContents.on(
+    'did-fail-load',
+    (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+      if (isMainFrame === false || errorCode === -3) return;
+      log('ERRO', `Falha ao carregar ${validatedURL}: ${errorDescription} (${errorCode})`);
+      if (!janelaValida(win)) return;
+      win
+        .loadURL(
+          paginaAviso(
+            'Mascote aguardando o servidor...',
+            `Nao foi possivel abrir ${validatedURL}. Tentando de novo (inicie o front com iniciar_pc_local.bat).`
+          )
         )
-      )
-      .catch(() => {});
-    agendarNovaTentativa(win);
-  });
+        .catch(() => {});
+      agendarNovaTentativa(win);
+    }
+  );
 
   win.webContents.on('did-finish-load', () => {
     if (!janelaValida(win)) return;
@@ -372,12 +392,12 @@ function criarJanelaMascote() {
   });
 
   win.webContents.on('console-message', (event, level, message, line, sourceId) => {
-    // Electron 33 envia (event, level, message, line, sourceId); versoes novas enviam so o event
     const nivel = event && event.level !== undefined ? event.level : level;
     const texto = event && event.message !== undefined ? event.message : message;
     const origem = event && event.sourceId !== undefined ? event.sourceId : sourceId;
     const linha = event && event.lineNumber !== undefined ? event.lineNumber : line;
-    const erro = nivel === 'error' || nivel === 'warning' || (typeof nivel === 'number' && nivel >= 2);
+    const erro =
+      nivel === 'error' || nivel === 'warning' || (typeof nivel === 'number' && nivel >= 2);
     if (erro) log('ERRO', `[Renderer] ${texto} (${origem}:${linha})`);
   });
 
@@ -483,20 +503,11 @@ process.on('unhandledRejection', (err) => {
   log('ERRO', 'Promise rejeitada sem tratamento:', err instanceof Error ? err : String(err));
 });
 
-// Se a GPU falhar, reinicia uma vez sem aceleracao (cria mascote-sem-gpu.flag).
 app.on('child-process-gone', (_event, details) => {
-  log('ERRO', `Processo filho encerrou: tipo=${details.type} motivo=${details.reason} codigo=${details.exitCode}`);
-  const motivosGrave = ['crashed', 'launch-failed', 'abnormal-exit'];
-  if (details.type === 'GPU' && !SEM_GPU && motivosGrave.includes(details.reason)) {
-    try {
-      fs.writeFileSync(GPU_FLAG_FILE, 'ativado apos falha da GPU\n', 'utf8');
-    } catch (err) {
-      log('ERRO', 'Nao foi possivel criar mascote-sem-gpu.flag:', err.message);
-    }
-    log('AVISO', 'Reiniciando o mascote sem aceleracao de GPU...');
-    app.relaunch();
-    app.exit(0);
-  }
+  log(
+    'ERRO',
+    `Processo filho encerrou: tipo=${details.type} motivo=${details.reason} codigo=${details.exitCode}`
+  );
 });
 
 const gotSingleLock = app.requestSingleInstanceLock();
@@ -505,10 +516,6 @@ if (!gotSingleLock) {
   log('AVISO', 'Ja existe um mascote aberto; esta instancia vai fechar e trazer a outra para a frente.');
   app.quit();
 } else {
-  app.commandLine.appendSwitch('disable-http-cache');
-  if (!SEM_GPU) app.commandLine.appendSwitch('ignore-gpu-blocklist');
-
-  // Abrir de novo traz o mascote de volta, mesmo que esteja escondido ou fora da tela.
   app.on('second-instance', () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       if (mainWindow.isMinimized()) mainWindow.restore();
@@ -518,13 +525,19 @@ if (!gotSingleLock) {
       }
       mainWindow.setAlwaysOnTop(true, 'screen-saver');
       mainWindow.focus();
+      const urlAtual = mainWindow.webContents.getURL() || '';
+      if (!urlAtual.includes('mascote=1')) {
+        carregarMascote(mainWindow);
+      }
     } else if (app.isReady()) {
       criarJanelaMascote();
     }
   });
 
   app.whenReady().then(() => {
+    let gpuStatus = null;
     try {
+      gpuStatus = app.getGPUFeatureStatus();
       log(
         'INFO',
         `Mascote iniciando | electron=${process.versions.electron} chrome=${process.versions.chrome} ` +
@@ -533,9 +546,16 @@ if (!gotSingleLock) {
             .map((d) => `${d.bounds.width}x${d.bounds.height}@${d.scaleFactor}`)
             .join(',')} | semGpu=${SEM_GPU}`
       );
-      log('INFO', `GPU: ${JSON.stringify(app.getGPUFeatureStatus())}`);
+      log('INFO', `GPU: ${JSON.stringify(gpuStatus)}`);
     } catch (err) {
       log('AVISO', 'Nao foi possivel registrar informacoes do sistema:', err.message);
+    }
+
+    if (webglDesligado(gpuStatus)) {
+      log(
+        'AVISO',
+        'WebGL reportado como desligado pelo GPU status; abrindo janela para verificar renderizacao.'
+      );
     }
 
     criarJanelaMascote();

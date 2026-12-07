@@ -454,6 +454,12 @@ export const MascoteWidget: React.FC = () => {
     onSalvarPosicao: handleSalvarPosicao,
   });
 
+  useEffect(() => {
+    if (modoDesktop && !prefs.ativo) {
+      atualizarPrefs({ ativo: true });
+    }
+  }, [atualizarPrefs, modoDesktop, prefs.ativo]);
+
   // velocidade do arraste para o rig (ref: não re-renderiza a cada pixel)
   const { movimentoRef, iniciarArraste, moverArraste, finalizarArraste } =
     useMovimentoArraste();

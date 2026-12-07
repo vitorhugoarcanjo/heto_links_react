@@ -78,6 +78,71 @@ class ErroModeloGlbBoundary extends Component<
   }
 }
 
+class ErroWebglBoundary extends Component<
+  ErrorBoundaryProps,
+  ErrorBoundaryState
+> {
+  state: ErrorBoundaryState = { falhou: false };
+
+  static getDerivedStateFromError(): ErrorBoundaryState {
+    return { falhou: true };
+  }
+
+  componentDidCatch(_error: Error, _info: ErrorInfo) {
+    // Fallback visual HTML/CSS quando o contexto WebGL falhar
+  }
+
+  render() {
+    if (this.state.falhou) return this.props.fallback;
+    return this.props.children;
+  }
+}
+
+let cacheSuporteWebgl: boolean | null = null;
+
+function verificarSuporteWebgl(): boolean {
+  if (cacheSuporteWebgl !== null) return cacheSuporteWebgl;
+  if (typeof document === 'undefined') {
+    cacheSuporteWebgl = false;
+    return false;
+  }
+
+  try {
+    const canvas = document.createElement('canvas');
+    const gl =
+      canvas.getContext('webgl2') ||
+      canvas.getContext('webgl') ||
+      canvas.getContext('experimental-webgl');
+
+    if (!gl) {
+      cacheSuporteWebgl = false;
+      return false;
+    }
+
+    const loseContext = (gl as WebGLRenderingContext).getExtension?.(
+      'WEBGL_lose_context'
+    );
+    loseContext?.loseContext();
+
+    cacheSuporteWebgl = true;
+    return true;
+  } catch {
+    cacheSuporteWebgl = false;
+    return false;
+  }
+}
+
+const ICONE_FALLBACK_POR_AMBIENTE: Record<
+  'aura' | 'faiscas' | 'asas' | 'calmo' | 'caos',
+  string
+> = {
+  aura: '🔥',
+  asas: '🪽',
+  faiscas: '🤖',
+  calmo: '🐾',
+  caos: '⚡',
+};
+
 function normalizarCenaGlb(clone: Object3D, alturaAlvo = 1.95) {
   clone.position.set(0, 0, 0);
   clone.rotation.set(0, 0, 0);
@@ -273,6 +338,8 @@ export const MascoteCena3D: FC<MascoteCena3DProps> = (props) => {
   const fallbackPersonagem = <BonecoPorPersonagem {...props} />;
   const isMiniatura = baseTamanho < 100;
   const definicaoArraste = obterDefinicaoPersonagem(props.personagem);
+  const webglDisponivel = useMemo(() => verificarSuporteWebgl(), []);
+
   const ctxArraste = useMemo<ConfigArraste | null>(
     () =>
       props.movimento
@@ -285,42 +352,92 @@ export const MascoteCena3D: FC<MascoteCena3DProps> = (props) => {
     [props.movimento, definicaoArraste.intensidadeArraste, definicaoArraste.estiloArraste]
   );
 
-  return (
-    <Canvas
-      style={{ width: largura, height: altura, background: 'transparent' }}
-      camera={{ position: [0, 0.18, 4.72], fov: 38 }}
-      dpr={isMiniatura ? 1 : [1, 2]}
-      gl={{
-        alpha: true,
-        antialias: !isMiniatura,
-        powerPreference: isMiniatura ? 'default' : 'high-performance',
-      }}
-      onCreated={({ gl }) => {
-        gl.setClearColor(new Color(0x000000), 0);
-      }}
-    >
-      <ContextoArraste.Provider value={ctxArraste}>
-        <ambientLight intensity={0.45} />
-        <hemisphereLight args={['#f8fafc', '#1e293b', 0.45]} />
-        <directionalLight position={[2.6, 3.8, 3.8]} intensity={1.45} color="#ffffff" />
-        <directionalLight position={[-2.8, 1.8, -2.6]} intensity={0.55} color="#e0f2fe" />
+  const formaAtiva = resolverFormaAtiva(props);
+  const iconeFallback =
+    ICONE_FALLBACK_POR_AMBIENTE[definicaoArraste.efeitos.efeitoAmbiente] ?? '🤖';
 
-        {urlGlb ? (
-          <ErroModeloGlbBoundary fallback={fallbackPersonagem}>
-            <Suspense fallback={fallbackPersonagem}>
-              <ModeloExternoGlb
-                url={urlGlb}
-                personagem={props.personagem}
-                formaGoku={formaGoku}
-                humor={props.humor}
-                olhar={props.olhar}
-              />
-            </Suspense>
-          </ErroModeloGlbBoundary>
-        ) : (
-          fallbackPersonagem
-        )}
-      </ContextoArraste.Provider>
-    </Canvas>
+  const fallbackSemWebgl = (
+    <div
+      style={{
+        width: largura,
+        height: altura,
+        borderRadius: 18,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 4,
+        padding: 10,
+        textAlign: 'center',
+        background:
+          'radial-gradient(circle at 50% 25%, rgba(56, 189, 248, 0.24), rgba(15, 23, 42, 0.92))',
+        border: '1px solid rgba(148, 163, 184, 0.45)',
+        boxShadow: '0 10px 24px rgba(2, 6, 23, 0.45)',
+        color: '#f8fafc',
+        boxSizing: 'border-box',
+        userSelect: 'none',
+        transform: `translate3d(${Math.round(props.olhar.x * 4)}px, ${Math.round(props.olhar.y * 4)}px, 0)`,
+        transition: 'transform 120ms ease-out',
+      }}
+      title="Modo visual 2D ativo (WebGL indisponível nesta janela)"
+    >
+      <span style={{ fontSize: Math.max(26, Math.round(altura * 0.26)), lineHeight: 1 }}>
+        {iconeFallback}
+      </span>
+      <strong style={{ fontSize: isMiniatura ? 11 : 13, lineHeight: 1.2 }}>
+        {definicaoArraste.nome}
+      </strong>
+      {!isMiniatura && (
+        <span style={{ fontSize: 10, opacity: 0.8 }}>
+          {formaAtiva ? `${formaAtiva} • ` : ''}
+          {props.humor}
+        </span>
+      )}
+    </div>
+  );
+
+  if (!webglDisponivel) {
+    return fallbackSemWebgl;
+  }
+
+  return (
+    <ErroWebglBoundary fallback={fallbackSemWebgl}>
+      <Canvas
+        style={{ width: largura, height: altura, background: 'transparent' }}
+        camera={{ position: [0, 0.18, 4.72], fov: 38 }}
+        dpr={isMiniatura ? 1 : [1, 2]}
+        gl={{
+          alpha: true,
+          antialias: !isMiniatura,
+          powerPreference: isMiniatura ? 'default' : 'high-performance',
+        }}
+        onCreated={({ gl }) => {
+          gl.setClearColor(new Color(0x000000), 0);
+        }}
+      >
+        <ContextoArraste.Provider value={ctxArraste}>
+          <ambientLight intensity={0.45} />
+          <hemisphereLight args={['#f8fafc', '#1e293b', 0.45]} />
+          <directionalLight position={[2.6, 3.8, 3.8]} intensity={1.45} color="#ffffff" />
+          <directionalLight position={[-2.8, 1.8, -2.6]} intensity={0.55} color="#e0f2fe" />
+
+          {urlGlb ? (
+            <ErroModeloGlbBoundary fallback={fallbackPersonagem}>
+              <Suspense fallback={fallbackPersonagem}>
+                <ModeloExternoGlb
+                  url={urlGlb}
+                  personagem={props.personagem}
+                  formaGoku={formaGoku}
+                  humor={props.humor}
+                  olhar={props.olhar}
+                />
+              </Suspense>
+            </ErroModeloGlbBoundary>
+          ) : (
+            fallbackPersonagem
+          )}
+        </ContextoArraste.Provider>
+      </Canvas>
+    </ErroWebglBoundary>
   );
 };
