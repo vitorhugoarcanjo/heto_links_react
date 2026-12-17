@@ -14,7 +14,6 @@ export interface ConfigArraste {
 }
 
 /**
- * Leva o arraste até o useMascotController sem passar por RigBase/MascoteRosto.
- * Provido dentro do Canvas pelo MascoteCena3D; fora dele (ou sem arraste) vale null.
+ * Provê os dados de arraste dentro do Canvas para o motor de animação do Core.
  */
 export const ContextoArraste = createContext<ConfigArraste | null>(null);

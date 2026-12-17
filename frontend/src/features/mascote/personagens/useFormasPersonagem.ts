@@ -7,10 +7,16 @@ import type {
   MascoteRajadaTipo,
 } from '../types/mascote';
 import { enviarMensagemMascote } from '../utils/mascoteMensagens';
-import { obterDefinicaoPersonagem } from './registroPersonagens';
+import {
+  obterDefinicaoPersonagem,
+  resolverFormaPersonagem,
+} from './registroPersonagens';
 
 const KEYCODE_ARROW_UP = 57416;
 const KEYCODE_ARROW_DOWN = 57424;
+
+const COOLDOWN_TROCA_FORMA_MS = 180;
+const DURACAO_ACORDAR_MS = 2800;
 
 interface TeclaGlobalPayload {
   keycode?: number;
@@ -24,41 +30,43 @@ interface BridgeAtalhos {
   onTeclaGlobal?: (cb: (payload: TeclaGlobalPayload) => void) => () => void;
 }
 
-const obterBridge = () =>
-  (window as unknown as { mascoteDesktop?: BridgeAtalhos }).mascoteDesktop;
-
-type PrefsComFormas = MascotePrefs & {
-  formas?: Partial<Record<MascotePersonagemId, string>>;
-  formasPorPersonagem?: Partial<Record<MascotePersonagemId, string>>;
-};
+const obterBridge = (): BridgeAtalhos | undefined =>
+  typeof window === 'undefined'
+    ? undefined
+    : (
+        window as unknown as {
+          mascoteDesktop?: BridgeAtalhos;
+        }
+      ).mascoteDesktop;
 
 export interface UseFormasPersonagemParams {
   ativo: boolean;
   minimizado: boolean;
   personagem: MascotePersonagemId;
   formaAtual?: string;
-  onAlterarFormaPersonagem?: (personagemId: MascotePersonagemId, novaFormaId: string) => void;
-  onAtualizarPrefs: (parcial: Partial<PrefsComFormas>) => void;
+
+  onAlterarFormaPersonagem?: (
+    personagemId: MascotePersonagemId,
+    novaFormaId: string
+  ) => void;
+
+  onAtualizarPrefs: (parcial: Partial<MascotePrefs>) => void;
   onAcordar: (duracaoMs?: number) => void;
   onPulso: () => void;
   onHumorInteracao: (humor: MascoteHumor, duracaoMs: number) => void;
   onRajada: (tipo: MascoteRajadaTipo) => void;
 }
 
-function montarPatchForma(
+export function montarPatchFormaPersonagem(
   personagem: MascotePersonagemId,
   novaFormaId: string
-): Partial<PrefsComFormas> {
-  const patch: Partial<PrefsComFormas> = {
-    formas: { [personagem]: novaFormaId },
-    formasPorPersonagem: { [personagem]: novaFormaId },
+): Partial<MascotePrefs> {
+  const chave = personagem.trim().toLowerCase();
+  return {
+    formasPorPersonagem: {
+      [chave]: novaFormaId,
+    },
   };
-  if (personagem === 'goku') patch.formaGoku = novaFormaId as MascotePrefs['formaGoku'];
-  if (personagem === 'freeza') patch.formaFreeza = novaFormaId as MascotePrefs['formaFreeza'];
-  if (personagem === 'sanguinius') {
-    patch.formaSanguinius = novaFormaId as MascotePrefs['formaSanguinius'];
-  }
-  return patch;
 }
 
 export function useFormasPersonagem({
@@ -73,22 +81,55 @@ export function useFormasPersonagem({
   onHumorInteracao,
   onRajada,
 }: UseFormasPersonagemParams) {
-  const ultimoAtalhoRef = useRef<number>(0);
-  const definicao = useMemo(() => obterDefinicaoPersonagem(personagem), [personagem]);
-  const formas = useMemo(() => definicao.formas ?? [], [definicao.formas]);
-  const temFormas = formas.length > 0;
+  const ultimoAtalhoRef = useRef<{
+    timestamp: number;
+    direcao: 'subir' | 'descer' | null;
+  }>({
+    timestamp: 0,
+    direcao: null,
+  });
+
+  const definicao = useMemo(
+    () => obterDefinicaoPersonagem(personagem),
+    [personagem]
+  );
+
+  const formas = useMemo(
+    () => definicao.formas ?? [],
+    [definicao.formas]
+  );
+
+  const idsFormas = useMemo(
+    () => formas.map((forma) => forma.id),
+    [formas]
+  );
+
+  const temFormas = idsFormas.length > 1;
 
   const alterarForma = useCallback(
     (direcao: 'subir' | 'descer') => {
-      if (!ativo || minimizado || !temFormas) return;
+      if (!ativo || minimizado || !temFormas) {
+        return;
+      }
 
       const agora = Date.now();
-      if (agora - ultimoAtalhoRef.current < 160) return;
-      ultimoAtalhoRef.current = agora;
+      const anterior = ultimoAtalhoRef.current;
 
-      const idsFormas = formas.map((f) => f.id);
+      if (
+        agora - anterior.timestamp < COOLDOWN_TROCA_FORMA_MS &&
+        anterior.direcao === direcao
+      ) {
+        return;
+      }
+
+      ultimoAtalhoRef.current = {
+        timestamp: agora,
+        direcao,
+      };
+
       const formaEfetiva =
-        formaAtual && idsFormas.includes(formaAtual) ? formaAtual : idsFormas[0];
+        resolverFormaPersonagem(definicao.id, formaAtual) ?? idsFormas[0];
+
       const idxAtual = Math.max(0, idsFormas.indexOf(formaEfetiva));
 
       const proximoIdx =
@@ -96,62 +137,93 @@ export function useFormasPersonagem({
           ? Math.min(idsFormas.length - 1, idxAtual + 1)
           : Math.max(0, idxAtual - 1);
 
-      if (proximoIdx === idxAtual) return;
+      if (proximoIdx === idxAtual) {
+        return;
+      }
 
       const novaFormaId = idsFormas[proximoIdx];
-      if (!novaFormaId) return;
-
       const info = formas[proximoIdx];
 
-      onAcordar(2800);
+      if (!novaFormaId || !info) {
+        return;
+      }
+
+      onAcordar(DURACAO_ACORDAR_MS);
       onPulso();
 
       if (onAlterarFormaPersonagem) {
-        onAlterarFormaPersonagem(personagem, novaFormaId);
+        onAlterarFormaPersonagem(definicao.id, novaFormaId);
       } else {
-        onAtualizarPrefs(montarPatchForma(personagem, novaFormaId));
+        onAtualizarPrefs(
+          montarPatchFormaPersonagem(definicao.id, novaFormaId)
+        );
       }
 
       if (direcao === 'subir') {
         const ehFormaMaxima = proximoIdx >= idsFormas.length - 1;
+
         onHumorInteracao(ehFormaMaxima ? 'animado' : 'doidao', 1800);
-        onRajada(info?.rajadaSubir ?? 'faiscas');
+        onRajada(info.rajadaSubir ?? 'faiscas');
+
         enviarMensagemMascote({
-          texto: info?.falaSubir ?? 'Forma ativada!',
+          texto: info.falaSubir ?? `${info.nome} ativado!`,
           humor: 'animado',
+          prioridade: 'alta',
           duracaoMs: 2600,
+          chaveDeduplicacao: `forma:${definicao.id}:${novaFormaId}`,
+          cooldownMs: 1200,
         });
       } else {
         onHumorInteracao('clicado', 1200);
-        onRajada(info?.rajadaDescer ?? 'poof');
+        onRajada(info.rajadaDescer ?? 'poof');
+
         enviarMensagemMascote({
-          texto: info?.falaDescer ?? 'Forma reduzida.',
+          texto: info.falaDescer ?? `Voltando para ${info.nome}.`,
           humor: 'feliz',
+          prioridade: 'alta',
           duracaoMs: 2200,
+          chaveDeduplicacao: `forma:${definicao.id}:${novaFormaId}`,
+          cooldownMs: 1200,
         });
       }
     },
     [
       ativo,
-      formaAtual,
-      formas,
       minimizado,
+      temFormas,
+      definicao.id,
+      formaAtual,
+      idsFormas,
+      formas,
       onAcordar,
+      onPulso,
       onAlterarFormaPersonagem,
       onAtualizarPrefs,
       onHumorInteracao,
-      onPulso,
       onRajada,
-      personagem,
-      temFormas,
     ]
   );
 
   useEffect(() => {
-    if (!ativo || minimizado || !temFormas) return;
+    if (!ativo || minimizado || !temFormas) {
+      return;
+    }
 
     const aoKeydownLocal = (e: KeyboardEvent) => {
-      if (!e.ctrlKey || e.altKey || e.metaKey) return;
+      if (!e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) {
+        return;
+      }
+
+      const alvo = e.target as HTMLElement | null;
+
+      if (
+        alvo?.closest?.(
+          'input, textarea, select, [contenteditable]:not([contenteditable="false"])'
+        )
+      ) {
+        return;
+      }
+
       if (e.key === 'ArrowUp') {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -164,8 +236,16 @@ export function useFormasPersonagem({
     };
 
     window.addEventListener('keydown', aoKeydownLocal, { capture: true });
+
     const cancelarGlobal = obterBridge()?.onTeclaGlobal?.((ev) => {
-      if (!ev?.ctrlKey || ev?.altKey || ev?.metaKey) return;
+      if (!ev?.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) {
+        return;
+      }
+
+      if (document.hasFocus()) {
+        return;
+      }
+
       if (ev.keycode === KEYCODE_ARROW_UP) {
         alterarForma('subir');
       } else if (ev.keycode === KEYCODE_ARROW_DOWN) {
@@ -175,9 +255,17 @@ export function useFormasPersonagem({
 
     return () => {
       window.removeEventListener('keydown', aoKeydownLocal, { capture: true });
-      if (typeof cancelarGlobal === 'function') cancelarGlobal();
+
+      if (typeof cancelarGlobal === 'function') {
+        cancelarGlobal();
+      }
     };
   }, [alterarForma, ativo, minimizado, temFormas]);
 
-  return { definicao, temFormas, alterarForma };
+  return {
+    definicao,
+    formas,
+    temFormas,
+    alterarForma,
+  };
 }

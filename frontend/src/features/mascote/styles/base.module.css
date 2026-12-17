@@ -1,0 +1,31 @@
+/* Caminho: frontend/src/features/mascote/styles/base.module.css */
+.escopo {
+  --mc-accent: 56, 189, 248;
+  --mc-accent-soft: 125, 211, 252;
+  --mc-surface: 10, 16, 29;
+  --mc-surface-card: 15, 23, 42;
+  --mc-line: 148, 163, 184;
+  --mc-success: 52, 211, 153;
+  --mc-danger: 248, 113, 113;
+  font-family:
+    'Inter',
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.focoVisivel:focus-visible {
+  outline: 2px solid rgba(var(--mc-accent, 56, 189, 248), 0.88);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .semAnimacao {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

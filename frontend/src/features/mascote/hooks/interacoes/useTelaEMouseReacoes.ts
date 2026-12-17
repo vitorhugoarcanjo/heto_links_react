@@ -1,4 +1,4 @@
-// frontend\src\features\mascote\hooks\interacoes\useTelaEMouseReacoes.ts
+// frontend/src/features/mascote/hooks/interacoes/useTelaEMouseReacoes.ts
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { MascoteHumor, MascoteRajadaTipo } from '../../types/mascote';
 
@@ -29,7 +29,10 @@ interface MascoteDesktopBridge {
 const obterBridge = () =>
   (window as unknown as { mascoteDesktop?: MascoteDesktopBridge }).mascoteDesktop;
 
-const limitar = (valor: number) => Math.max(-1, Math.min(1, valor));
+const limitar = (valor: number) => {
+  if (!Number.isFinite(valor)) return 0;
+  return Math.max(-1, Math.min(1, valor));
+};
 
 export interface UseTelaEMouseReacoesParams {
   ativo: boolean;
@@ -58,20 +61,43 @@ export function useTelaEMouseReacoes({
 }: UseTelaEMouseReacoesParams) {
   const [olhar, setOlhar] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
+  const ultimoOlharRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const cliquesForaRef = useRef<number[]>([]);
   const inversoesMouseRef = useRef<number[]>([]);
   const ultimaDirXRef = useRef<number>(0);
   const zonzoLivreEmRef = useRef<number>(0);
 
+  const atualizarOlharSeguro = useCallback((nx: number, ny: number) => {
+    const x = Number(limitar(nx).toFixed(2));
+    const y = Number(limitar(ny).toFixed(2));
+    const prev = ultimoOlharRef.current;
+    if (Math.abs(x - prev.x) < 0.02 && Math.abs(y - prev.y) < 0.02) {
+      return;
+    }
+    ultimoOlharRef.current = { x, y };
+    setOlhar({ x, y });
+  }, []);
+
+  useEffect(() => {
+    if (!ativo || minimizado) {
+      cliquesForaRef.current = [];
+      inversoesMouseRef.current = [];
+      ultimaDirXRef.current = 0;
+      ultimoOlharRef.current = { x: 0, y: 0 };
+      setOlhar({ x: 0, y: 0 });
+    }
+  }, [ativo, minimizado]);
+
   const registrarMovimentoMouse = useCallback(
     (dx: number, olharX: number, olharY: number, moveu: boolean) => {
-      setOlhar({ x: olharX, y: olharY });
+      atualizarOlharSeguro(olharX, olharY);
       if (!moveu) return;
 
       onAcordar(2200);
 
       const agora = Date.now();
-      const dirX = Math.abs(dx) >= 18 ? Math.sign(dx) : 0;
+      const dxSeguro = Number.isFinite(dx) ? dx : 0;
+      const dirX = Math.abs(dxSeguro) >= 18 ? Math.sign(dxSeguro) : 0;
 
       if (dirX !== 0 && ultimaDirXRef.current !== 0 && dirX !== ultimaDirXRef.current) {
         inversoesMouseRef.current.push(agora);
@@ -80,7 +106,9 @@ export function useTelaEMouseReacoes({
         ultimaDirXRef.current = dirX;
       }
 
-      inversoesMouseRef.current = inversoesMouseRef.current.filter((t) => agora - t <= 1000);
+      inversoesMouseRef.current = inversoesMouseRef.current.filter(
+        (t) => agora - t <= 1000
+      );
 
       if (inversoesMouseRef.current.length >= 4 && agora >= zonzoLivreEmRef.current) {
         inversoesMouseRef.current = [];
@@ -89,7 +117,7 @@ export function useTelaEMouseReacoes({
         onHumorInteracao('zonzo', 2600);
       }
     },
-    [onAcordar, onHumorInteracao, onVariarFrase]
+    [atualizarOlharSeguro, onAcordar, onHumorInteracao, onVariarFrase]
   );
 
   // Movimento do mouse (Electron global ou janela web)
@@ -117,7 +145,7 @@ export function useTelaEMouseReacoes({
       const oy = limitar((e.clientY - cy) / 220);
       const dx = ultimoClientX === null ? 0 : e.clientX - ultimoClientX;
       ultimoClientX = e.clientX;
-      registrarMovimentoMouse(dx, Number(ox.toFixed(2)), Number(oy.toFixed(2)), true);
+      registrarMovimentoMouse(dx, ox, oy, true);
     };
 
     window.addEventListener('mousemove', aoMouseMoveWeb, { passive: true });
@@ -130,17 +158,16 @@ export function useTelaEMouseReacoes({
 
     const processarCliqueFora = (button: number, relX: number, relY: number) => {
       const agora = Date.now();
-      cliquesForaRef.current = cliquesForaRef.current.filter((t) => agora - t <= 1500);
+      cliquesForaRef.current = cliquesForaRef.current.filter(
+        (t) => agora - t <= 1500
+      );
       cliquesForaRef.current.push(agora);
 
       onAcordar(2000);
 
       const largura = window.innerWidth || larguraFallback;
       const altura = window.innerHeight || alturaFallback;
-      setOlhar({
-        x: Number(limitar((relX - largura / 2) / 240).toFixed(2)),
-        y: Number(limitar((relY - altura / 2) / 240).toFixed(2)),
-      });
+      atualizarOlharSeguro((relX - largura / 2) / 240, (relY - altura / 2) / 240);
 
       if (button === 2) {
         onHumorInteracao('pensando', 1300);
@@ -177,6 +204,7 @@ export function useTelaEMouseReacoes({
   }, [
     alturaFallback,
     ativo,
+    atualizarOlharSeguro,
     elementoRef,
     larguraFallback,
     minimizado,

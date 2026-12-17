@@ -1,7 +1,11 @@
 // Caminho: frontend/src/features/mascote/components/efeitos/MascoteEfeitos.tsx
 import React, { useMemo } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import type { MascoteHumor, MascoteRajada, MascoteRajadaTipo } from '../../types/mascote';
+import type {
+  MascoteHumor,
+  MascoteRajada,
+  MascoteRajadaTipo,
+} from '../../types/mascote';
 import './mascoteEfeitos.css';
 
 export interface MascoteEfeitosProps {
@@ -21,7 +25,14 @@ interface Particula {
   cor?: string;
 }
 
-const CORES_CONFETE_PADRAO = ['#f43f5e', '#facc15', '#38bdf8', '#4ade80', '#a78bfa', '#fb923c'];
+const CORES_CONFETE_PADRAO = [
+  '#f43f5e',
+  '#facc15',
+  '#38bdf8',
+  '#4ade80',
+  '#a78bfa',
+  '#fb923c',
+];
 const CORACOES = ['💖', '💗', '💕'];
 
 const sorteio = (min: number, max: number) => min + Math.random() * (max - min);
@@ -37,7 +48,10 @@ function estiloParticula(p: Particula): CSSProperties {
   } as CSSProperties;
 }
 
-function criarContinuas(humor: MascoteHumor, coresConfete: readonly string[]): Particula[] {
+function criarContinuas(
+  humor: MascoteHumor,
+  coresConfete: readonly string[]
+): Particula[] {
   switch (humor) {
     case 'feliz':
       return Array.from({ length: 7 }, (_, i) => ({
@@ -111,27 +125,46 @@ function criarContinuas(humor: MascoteHumor, coresConfete: readonly string[]): P
   }
 }
 
-function renderContinuas(humor: MascoteHumor, particulas: Particula[]): ReactNode {
+function renderContinuas(
+  humor: MascoteHumor,
+  particulas: Particula[]
+): ReactNode {
   switch (humor) {
     case 'feliz':
       return particulas.map((p, i) => (
-        <span key={i} className="mascote-fx mascote-fx-subir" style={estiloParticula(p)}>
+        <span
+          key={i}
+          className="mascote-fx mascote-fx-subir"
+          style={estiloParticula(p)}
+        >
           {p.emoji}
         </span>
       ));
     case 'animado':
       return particulas.map((p, i) => (
-        <span key={i} className="mascote-fx mascote-fx-confete" style={estiloParticula(p)} />
+        <span
+          key={i}
+          className="mascote-fx mascote-fx-confete"
+          style={estiloParticula(p)}
+        />
       ));
     case 'doidao':
       return particulas.map((p, i) => (
-        <span key={i} className="mascote-fx mascote-fx-faisca" style={estiloParticula(p)}>
+        <span
+          key={i}
+          className="mascote-fx mascote-fx-faisca"
+          style={estiloParticula(p)}
+        >
           {p.emoji}
         </span>
       ));
     case 'bravo':
       return particulas.map((p, i) => (
-        <span key={i} className="mascote-fx mascote-fx-vapor" style={estiloParticula(p)}>
+        <span
+          key={i}
+          className="mascote-fx mascote-fx-vapor"
+          style={estiloParticula(p)}
+        >
           {p.emoji}
         </span>
       ));
@@ -140,7 +173,11 @@ function renderContinuas(humor: MascoteHumor, particulas: Particula[]): ReactNod
         <>
           <span className="mascote-fx-nuvem" />
           {particulas.map((p, i) => (
-            <span key={i} className="mascote-fx mascote-fx-gota" style={estiloParticula(p)}>
+            <span
+              key={i}
+              className="mascote-fx mascote-fx-gota"
+              style={estiloParticula(p)}
+            >
               {p.emoji}
             </span>
           ))}
@@ -149,7 +186,11 @@ function renderContinuas(humor: MascoteHumor, particulas: Particula[]): ReactNod
     case 'tonto':
     case 'zonzo':
       return particulas.map((p, i) => (
-        <span key={i} className="mascote-fx-orbita" style={estiloParticula(p)}>
+        <span
+          key={i}
+          className="mascote-fx-orbita"
+          style={estiloParticula(p)}
+        >
           <span className="mascote-fx-orbita-y">{p.emoji}</span>
         </span>
       ));
@@ -159,7 +200,11 @@ function renderContinuas(humor: MascoteHumor, particulas: Particula[]): ReactNod
         <>
           <span className="mascote-fx-anel" />
           {particulas.map((p, i) => (
-            <span key={i} className="mascote-fx mascote-fx-voar" style={estiloParticula(p)}>
+            <span
+              key={i}
+              className="mascote-fx mascote-fx-voar"
+              style={estiloParticula(p)}
+            >
               {p.emoji}
             </span>
           ))}
@@ -167,7 +212,11 @@ function renderContinuas(humor: MascoteHumor, particulas: Particula[]): ReactNod
       );
     case 'pensando':
       return particulas.map((p, i) => (
-        <span key={i} className="mascote-fx mascote-fx-lampada" style={estiloParticula(p)}>
+        <span
+          key={i}
+          className="mascote-fx mascote-fx-lampada"
+          style={estiloParticula(p)}
+        >
           {p.emoji}
         </span>
       ));
@@ -176,7 +225,11 @@ function renderContinuas(humor: MascoteHumor, particulas: Particula[]): ReactNod
         <>
           <span className="mascote-fx-bolha" />
           {particulas.map((p, i) => (
-            <span key={i} className="mascote-fx mascote-fx-subir" style={estiloParticula(p)}>
+            <span
+              key={i}
+              className="mascote-fx mascote-fx-subir"
+              style={estiloParticula(p)}
+            >
               {p.emoji}
             </span>
           ))}
@@ -189,16 +242,29 @@ function renderContinuas(humor: MascoteHumor, particulas: Particula[]): ReactNod
 
 const CONFIG_RAJADA: Record<
   MascoteRajadaTipo,
-  { qtd: number; emojis: string[]; arco: [number, number]; dist: [number, number] }
+  {
+    qtd: number;
+    emojis: string[];
+    arco: [number, number];
+    dist: [number, number];
+  }
 > = {
   poof: { qtd: 10, emojis: ['✨', '⭐', '💫'], arco: [0, 360], dist: [42, 72] },
-  coracoes: { qtd: 8, emojis: ['💖', '💕', '💗'], arco: [-160, -20], dist: [48, 86] },
+  coracoes: {
+    qtd: 8,
+    emojis: ['💖', '💕', '💗'],
+    arco: [-160, -20],
+    dist: [48, 86],
+  },
   faiscas: { qtd: 8, emojis: ['⚡', '✨'], arco: [0, 360], dist: [44, 74] },
   confete: { qtd: 20, emojis: [], arco: [-170, -10], dist: [58, 108] },
   raiva: { qtd: 6, emojis: ['💢', '💥'], arco: [-155, -25], dist: [44, 74] },
 };
 
-function criarRajada(tipo: MascoteRajadaTipo, coresConfete: readonly string[]): Particula[] {
+function criarRajada(
+  tipo: MascoteRajadaTipo,
+  coresConfete: readonly string[]
+): Particula[] {
   const cfg = CONFIG_RAJADA[tipo];
   return Array.from({ length: cfg.qtd }, (_, i) => {
     const angulo = (sorteio(cfg.arco[0], cfg.arco[1]) * Math.PI) / 180;
@@ -210,7 +276,10 @@ function criarRajada(tipo: MascoteRajadaTipo, coresConfete: readonly string[]): 
       r: sorteio(-140, 140),
       d: 0,
       s: sorteio(0.85, 1.35),
-      cor: tipo === 'confete' ? coresConfete[i % coresConfete.length] : undefined,
+      cor:
+        tipo === 'confete'
+          ? coresConfete[i % coresConfete.length]
+          : undefined,
     };
   });
 }
@@ -221,18 +290,23 @@ export const MascoteEfeitos: React.FC<MascoteEfeitosProps> = ({
   coresConfete = CORES_CONFETE_PADRAO,
   habilitado = true,
 }) => {
-  const continuas = useMemo(
-    () => (habilitado ? criarContinuas(humor, coresConfete) : []),
-    [humor, coresConfete, habilitado]
+  const listaCores = useMemo(
+    () => (coresConfete.length > 0 ? coresConfete : CORES_CONFETE_PADRAO),
+    [coresConfete]
   );
+
+  const continuas = useMemo(
+    () => (habilitado ? criarContinuas(humor, listaCores) : []),
+    [humor, listaCores, habilitado]
+  );
+
   const rajadaId = rajada?.id ?? 0;
   const rajadaTipo = rajada?.tipo;
 
-  const particulasRajada = useMemo(
-    () => (habilitado && rajadaTipo ? criarRajada(rajadaTipo, coresConfete) : []),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rajadaId, rajadaTipo, coresConfete, habilitado]
-  );
+  const particulasRajada = useMemo(() => {
+    if (!habilitado || !rajadaTipo || rajadaId === 0) return [];
+    return criarRajada(rajadaTipo, listaCores);
+  }, [habilitado, rajadaId, rajadaTipo, listaCores]);
 
   if (!habilitado) return null;
 

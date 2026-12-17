@@ -1,9 +1,12 @@
 // Caminho: frontend/src/features/mascote/personagens/robo/Robo3D.tsx
 import { useEffect, useMemo, useRef, type FC } from 'react';
-import { useFrame } from '@react-three/fiber';
 import type { Group } from 'three';
+import * as THREE from 'three';
 import type { MascoteHumor } from '../../types/mascote';
-import { RigBase } from '../../components/rig/RigBase';
+import type { MascoteController } from '../../components/core/tipos/MascoteControllerTypes';
+import { RigHumanoide } from '../../components/rig/RigHumanoide';
+import { getBootGeometry } from '../../components/rig/geometries';
+import { createAnimeToonMaterial } from '../../components/rig/materials';
 import { ROBO_EFEITOS } from './config';
 import { createRoboAntennaBulbGeometry } from './geometries';
 import { RoboEfeitos } from './efeitos';
@@ -20,12 +23,66 @@ export const ROBO_CONFIG_EFEITOS = ROBO_EFEITOS;
 export const Robo3D: FC<Robo3DProps> = ({ humor, falando = false, olhar }) => {
   const antenaRef = useRef<Group>(null);
   const bulbGeo = useMemo(() => createRoboAntennaBulbGeometry(0.068), []);
+  const bootGeo = useMemo(() => getBootGeometry(), []);
+
+  const botaMat = useMemo(
+    () =>
+      createAnimeToonMaterial({
+        color: '#0f172a',
+        rimColor: '#7dd3fc',
+        rimIntensity: 0.35,
+      }),
+    []
+  );
+  const bordaBotaMat = useMemo(
+    () =>
+      createAnimeToonMaterial({
+        color: '#0284c7',
+        rimColor: '#7dd3fc',
+        rimIntensity: 0.45,
+      }),
+    []
+  );
+  const munhequeiraMat = useMemo(
+    () =>
+      createAnimeToonMaterial({
+        color: '#0f172a',
+        rimColor: '#7dd3fc',
+        rimIntensity: 0.4,
+      }),
+    []
+  );
+  const solaMat = useMemo(
+    () => new THREE.MeshToonMaterial({ color: '#0f172a' }),
+    []
+  );
 
   useEffect(() => {
     return () => {
       bulbGeo.dispose();
+      botaMat.dispose();
+      bordaBotaMat.dispose();
+      munhequeiraMat.dispose();
+      solaMat.dispose();
     };
-  }, [bulbGeo]);
+  }, [bulbGeo, botaMat, bordaBotaMat, munhequeiraMat, solaMat]);
+
+  const roboController = useMemo<MascoteController>(
+    () => ({
+      id: 'robo-controller',
+      atualizarEstado() {},
+      atualizarFrame(frame) {
+        const antena = antenaRef.current;
+        if (!antena) return;
+        const h = frame.estado.humor;
+        const freq = h === 'doidao' || h === 'bravo' ? 18 : 3.5;
+        antena.rotation.z =
+          Math.sin(frame.tempo * freq) * 0.2 -
+          frame.arraste.vx * 0.25 * frame.arraste.peso;
+      },
+    }),
+    []
+  );
 
   const corPonta =
     humor === 'bravo' || humor === 'doidao' || humor === 'susto'
@@ -36,35 +93,51 @@ export const Robo3D: FC<Robo3DProps> = ({ humor, falando = false, olhar }) => {
           ? '#64748b'
           : '#22c55e';
 
-  useFrame((state) => {
-    if (!antenaRef.current) return;
-    const t = state.clock.elapsedTime;
-    const freq = humor === 'doidao' || humor === 'bravo' ? 18 : 3.5;
-    antenaRef.current.rotation.z = Math.sin(t * freq) * 0.2;
-  });
+  const munhequeira = (
+    <mesh position={[0, -0.355, 0]} material={munhequeiraMat}>
+      <cylinderGeometry args={[0.077, 0.071, 0.085, 16]} />
+    </mesh>
+  );
+
+  const bota = (
+    <>
+      <mesh geometry={bootGeo} material={botaMat} />
+      <mesh position={[0, 0.062, 0.02]} material={bordaBotaMat}>
+        <cylinderGeometry args={[0.104, 0.102, 0.018, 18]} />
+      </mesh>
+      <mesh position={[0, -0.1, 0.055]} material={solaMat}>
+        <boxGeometry args={[0.175, 0.024, 0.25]} />
+      </mesh>
+    </>
+  );
 
   return (
-    <RigBase
+    <RigHumanoide
+      personagemId="robo"
       humor={humor}
       falando={falando}
       olhar={olhar}
+      controllerExtra={roboController}
       pele="#38bdf8"
-      roupa="#0284c7"
-      detalhe="#0f172a"
+      corTronco="#0284c7"
+      corBraco="#38bdf8"
+      corMao="#94a3b8"
+      corPerna="#0284c7"
+      corPe="#0f172a"
       cabelo="#94a3b8"
       olho="#22d3ee"
-      corMao="#94a3b8"
-      corPe="#0f172a"
       brilhoEmissivo="#22d3ee"
       intensidadeEmissiva={0.28}
       rimCor="#7dd3fc"
       rimIntensidade={0.55}
       escalaTronco={[1.05, 1, 0.98]}
       escalaCabeca={[1, 0.98, 1]}
-      temBotas
-      temMunhequeira
       atrasTronco={<RoboEfeitos humor={humor} />}
-      detalheMusculo={
+      noBracoEsq={munhequeira}
+      noBracoDir={munhequeira}
+      noPeEsq={bota}
+      noPeDir={bota}
+      noTronco={
         <group position={[0, -0.02, 0.22]}>
           <mesh rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[0.105, 0.105, 0.04, 18]} />

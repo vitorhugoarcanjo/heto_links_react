@@ -3,6 +3,7 @@ import {
   MASCOTE_HUMORES,
   type MascoteHumor,
   type MascoteMensagemEntrada,
+  type MascoteOrigemMensagem,
   type MascotePrioridade,
 } from '../types/mascote';
 
@@ -19,10 +20,12 @@ const PRIORIDADES_VALIDAS: ReadonlySet<string> = new Set([
   'critica',
 ]);
 
-const ORIGENS_VALIDAS: ReadonlySet<string> = new Set([
+const ORIGENS_VALIDAS: ReadonlySet<MascoteOrigemMensagem> = new Set([
   'sistema',
   'ia',
   'usuario',
+  'cache',
+  'fallback',
 ]);
 
 const ORIGEM_ID = `${Date.now().toString(36)}-${Math.random()
@@ -37,6 +40,7 @@ interface PacoteMensagem {
 let canalCompartilhado: BroadcastChannel | null = null;
 
 function obterCanal(): BroadcastChannel | null {
+  if (typeof BroadcastChannel === 'undefined') return null;
   if (canalCompartilhado) return canalCompartilhado;
   try {
     canalCompartilhado = new BroadcastChannel(CANAL_NOME);
@@ -107,8 +111,9 @@ function sanitizarEntrada(bruta: unknown): MascoteMensagemEntrada | null {
       : undefined;
 
   const origem =
-    typeof dados.origem === 'string' && ORIGENS_VALIDAS.has(dados.origem)
-      ? (dados.origem as MascoteMensagemEntrada['origem'])
+    typeof dados.origem === 'string' &&
+    ORIGENS_VALIDAS.has(dados.origem as MascoteOrigemMensagem)
+      ? (dados.origem as MascoteOrigemMensagem)
       : undefined;
 
   const ia = typeof dados.ia === 'boolean' ? dados.ia : undefined;
@@ -149,11 +154,13 @@ export function enviarMensagemMascote(
   const entrada = sanitizarEntrada(bruto);
   if (!entrada) return;
 
-  window.dispatchEvent(
-    new CustomEvent<MascoteMensagemEntrada>(MASCOTE_MENSAGEM_EVENT, {
-      detail: entrada,
-    })
-  );
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent<MascoteMensagemEntrada>(MASCOTE_MENSAGEM_EVENT, {
+        detail: entrada,
+      })
+    );
+  }
 
   const canal = obterCanal();
   if (canal) {
@@ -173,7 +180,10 @@ export function ouvirMensagensMascote(
     const entrada = sanitizarEntrada((e as CustomEvent).detail);
     if (entrada) callback(entrada);
   };
-  window.addEventListener(MASCOTE_MENSAGEM_EVENT, aoEventoLocal);
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener(MASCOTE_MENSAGEM_EVENT, aoEventoLocal);
+  }
 
   const canal = obterCanal();
   const aoMensagemCanal = (ev: MessageEvent<PacoteMensagem>) => {
@@ -187,7 +197,9 @@ export function ouvirMensagensMascote(
   }
 
   return () => {
-    window.removeEventListener(MASCOTE_MENSAGEM_EVENT, aoEventoLocal);
+    if (typeof window !== 'undefined') {
+      window.removeEventListener(MASCOTE_MENSAGEM_EVENT, aoEventoLocal);
+    }
     if (canal) {
       canal.removeEventListener('message', aoMensagemCanal);
     }

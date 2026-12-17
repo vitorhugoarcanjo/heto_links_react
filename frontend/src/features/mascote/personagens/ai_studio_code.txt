@@ -1,0 +1,76 @@
+# ARQUITETURA PADRÃO — SISTEMA DE MASCOTES 3D (HETOSOFT)
+
+Este documento define o padrão arquitetural oficial do módulo `frontend/src/features/mascote/` para criação, refatoração e evolução visual de personagens 3D, transformações, roupas e controladores.
+
+---
+
+## 1. Princípio Fundamental
+
+- **Núcleo (`components/core/`)** compartilha inteligência, estado comportamental, eventos, capacidades opcionais e física genérica de movimento/arraste — **sem conhecer anatomia**.
+- **Rig compartilhado (`components/rig/`)** fornece apenas infraestrutura reutilizável e opcional (ex.: `RigHumanoide`, `MascoteRosto`, materiais toon e física de arraste) — **sem roupas ou traços específicos de personagens**.
+- **Cada personagem (`personagens/<id>/`)** é dono absoluto da própria identidade visual: anatomia complementar, rosto customizado, controlador próprio, efeitos, geometrias e **pasta `roupas/` com 1 arquivo por transformação**.
+
+---
+
+## 2. Estrutura Oficial de Pastas
+
+```text
+frontend/src/features/mascote/
+├── types/
+│   └── mascote.ts                        # Tipos gerais de UI/Widget/Prefs (SEM imports de personagens/*)
+│
+├── components/
+│   ├── core/                             # Núcleo compartilhado (100% agnóstico de anatomia)
+│   │   ├── MascoteCore.tsx
+│   │   ├── MascoteContext.ts
+│   │   ├── MascoteController.ts          # Composição de controllers e normalização de capacidades
+│   │   ├── index.ts
+│   │   ├── tipos/
+│   │   │   ├── MascoteEstado.ts          # MascoteEstado, MascoteCapacidades, MascoteHumor, MascoteAnimacaoAbstrata
+│   │   │   ├── MascoteEventos.ts         # União discriminada de eventos (clique, carinho, fala, humor, forma)
+│   │   │   └── MascoteControllerTypes.ts # Interface MascoteController e MascoteFrameContext
+│   │   └── hooks/
+│   │       ├── useMascoteEstado.ts
+│   │       ├── useMascoteAnimacao.ts     # Loop único de cinemática/arraste/pouso/piscar/fala
+│   │       └── useMascoteInteracao.ts
+│   │
+│   ├── rig/                              # Infraestrutura visual reutilizável (opcional para personagens)
+│   │   ├── RigHumanoide.tsx              # Esqueleto humanoide limpo com slots por junta e ocultarPartes
+│   │   ├── MascoteRosto.tsx              # Rosto configurável (corEsclera, escalaNariz, proporcoes, acimaDosOlhos)
+│   │   ├── useRigHumanoideController.ts  # MascoteController especializado para juntas humanoides + rosto
+│   │   ├── contextoArraste.ts            # Contexto de arraste/voo (bater | voar)
+│   │   ├── geometries.ts                 # Singletons cacheados (NUNCA dar dispose() fora daqui)
+│   │   ├── materials.ts                  # createAnimeToonMaterial / updateAnimeToonMaterial
+│   │   ├── types.ts
+│   │   ├── RigBase.tsx                   # [LEGADO TEMPORÁRIO] Apenas compatibilidade para personagens não migrados
+│   │   └── useMascotController.ts        # [LEGADO TEMPORÁRIO] Ponte fina para o Core
+│   │
+│   ├── MascoteCena3D.tsx                 # Cena R3F genérica (recebe apenas `forma?: string`)
+│   ├── MascotePalco.tsx
+│   ├── MascoteSeletorModal.tsx
+│   └── MascoteWidget.tsx
+│
+└── personagens/
+    ├── registroPersonagens.ts            # Catálogo único + resolverFormaPersonagem()
+    ├── useFormasPersonagem.ts            # Atalho Ctrl + ↑/↓ e persistência em formasPorPersonagem
+    ├── glb/                              # Motor para personagens baseados em .glb
+    │   ├── ModeloRiggado.tsx
+    │   ├── criarComponenteGlb.tsx
+    │   ├── useAnimacaoRig.ts
+    │   └── tiposRig.ts
+    │
+    └── <personagem>/                     # Padrão obrigatório para personagens migrados/novos (ex.: goku, boo)
+        ├── <Personagem>3D.tsx            # Entrypoint público registrado em registroPersonagens.ts
+        ├── <Personagem>Rig.tsx           # Monta RigHumanoide (ou rig próprio) + acessórios/anatomia
+        ├── <Personagem>Controller.ts     # Implementa MascoteController (cabelo, antena, cauda, capa, asas...)
+        ├── config.ts                     # Formas, specs visuais, EFEITOS e PERFIL_IA
+        ├── geometries.ts                 # Geometrias anatômicas exclusivas do personagem
+        ├── efeitos.tsx                   # Auras, raios, partículas exclusivas
+        └── roupas/
+            ├── tipos.ts                  # Tipos de slots, paletas e geometrias do traje
+            ├── materiais.ts              # Hook de materiais memorizados + update + dispose() automático
+            ├── geometries.ts             # Geometrias exclusivas de roupas (calças, capas, armaduras...)
+            ├── <Personagem>TrajeComum.tsx# Componentes visuais puros compartilhados entre trajes
+            ├── <Personagem>Traje<Forma1>.tsx  # 1 arquivo .tsx exclusivo por transformação
+            ├── <Personagem>Traje<Forma2>.tsx
+            └── index.ts                  # Mapa de formas -> componentes/cores/ocultarPartes

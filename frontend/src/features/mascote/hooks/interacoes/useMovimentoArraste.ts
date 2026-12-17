@@ -27,7 +27,8 @@ export interface ControleMovimentoArraste {
   finalizarArraste: () => void;
 }
 
-const limitar = (v: number) => Math.max(-1, Math.min(1, v));
+const limitar = (v: number) =>
+  Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0;
 
 /**
  * Mede a velocidade do arraste do mascote (vx/vy de -1 a 1, suavizada).
@@ -55,41 +56,55 @@ export function useMovimentoArraste(): ControleMovimentoArraste {
         raf = null;
         return;
       }
-      const dt = Math.min((agora - ultimoQuadro) / 1000, 0.05);
+
+      const dt = Math.min(Math.max((agora - ultimoQuadro) / 1000, 0), 0.05);
+      ultimoQuadro = agora;
+
       if (dt > 0) {
-        ultimoQuadro = agora;
         const alvoX = limitar(acumX / dt / VELOCIDADE_REFERENCIA_PX_S);
         const alvoY = limitar(acumY / dt / VELOCIDADE_REFERENCIA_PX_S);
         const k = 1 - Math.exp(-SUAVIZACAO * dt);
-        movimento.vx += (alvoX - movimento.vx) * k;
-        movimento.vy += (alvoY - movimento.vy) * k;
+        movimento.vx = limitar(movimento.vx + (alvoX - movimento.vx) * k);
+        movimento.vy = limitar(movimento.vy + (alvoY - movimento.vy) * k);
         acumX = 0;
         acumY = 0;
       }
+
       movimento.ativo = moveu;
-      raf = requestAnimationFrame(quadro);
+      if (typeof requestAnimationFrame !== 'undefined') {
+        raf = requestAnimationFrame(quadro);
+      }
     }
 
-    // rede de segurança: soltar fora da janela ou perder o foco também encerra
+    // Rede de segurança: soltar fora da janela ou perder o foco também encerra
     function aoSoltarGlobal() {
       finalizarArraste();
     }
 
     function iniciarArraste(e: PontoPointer) {
       if (segurando) return;
+      if (!Number.isFinite(e.screenX) || !Number.isFinite(e.screenY)) return;
+
       segurando = true;
       moveu = false;
       inicioX = ultimoX = e.screenX;
       inicioY = ultimoY = e.screenY;
       acumX = 0;
       acumY = 0;
+      movimento.ativo = false;
       movimento.vx = 0;
       movimento.vy = 0;
-      ultimoQuadro = performance.now();
-      window.addEventListener('pointerup', aoSoltarGlobal);
-      window.addEventListener('pointercancel', aoSoltarGlobal);
-      window.addEventListener('blur', aoSoltarGlobal);
-      raf = requestAnimationFrame(quadro);
+      ultimoQuadro = typeof performance !== 'undefined' ? performance.now() : Date.now();
+
+      if (typeof window !== 'undefined') {
+        window.addEventListener('pointerup', aoSoltarGlobal);
+        window.addEventListener('pointercancel', aoSoltarGlobal);
+        window.addEventListener('blur', aoSoltarGlobal);
+      }
+
+      if (typeof requestAnimationFrame !== 'undefined') {
+        raf = requestAnimationFrame(quadro);
+      }
     }
 
     function moverArraste(e: PontoPointer) {
@@ -98,20 +113,28 @@ export function useMovimentoArraste(): ControleMovimentoArraste {
         finalizarArraste();
         return;
       }
+      if (!Number.isFinite(e.screenX) || !Number.isFinite(e.screenY)) return;
+
       acumX += e.screenX - ultimoX;
       acumY += e.screenY - ultimoY;
       ultimoX = e.screenX;
       ultimoY = e.screenY;
-      if (!moveu && Math.hypot(e.screenX - inicioX, e.screenY - inicioY) >= LIMIAR_PX) {
+
+      if (
+        !moveu &&
+        Math.hypot(e.screenX - inicioX, e.screenY - inicioY) >= LIMIAR_PX
+      ) {
         moveu = true;
       }
     }
 
     function finalizarArraste() {
-      window.removeEventListener('pointerup', aoSoltarGlobal);
-      window.removeEventListener('pointercancel', aoSoltarGlobal);
-      window.removeEventListener('blur', aoSoltarGlobal);
-      if (raf !== null) {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('pointerup', aoSoltarGlobal);
+        window.removeEventListener('pointercancel', aoSoltarGlobal);
+        window.removeEventListener('blur', aoSoltarGlobal);
+      }
+      if (raf !== null && typeof cancelAnimationFrame !== 'undefined') {
         cancelAnimationFrame(raf);
         raf = null;
       }

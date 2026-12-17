@@ -1,3 +1,4 @@
+// Caminho: frontend/src/features/mascote/hooks/interacoes/useDraggablePosition.ts
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MascotePosicao } from '../../types/mascote';
 
@@ -16,6 +17,11 @@ interface UseDraggablePositionOptions {
   margem?: number;
 }
 
+const obterBridgeDesktop = (): BridgeDesktop | undefined => {
+  if (typeof window === 'undefined') return undefined;
+  return (window as unknown as { mascoteDesktop?: BridgeDesktop }).mascoteDesktop;
+};
+
 function clampPosicao(
   x: number,
   y: number,
@@ -23,11 +29,19 @@ function clampPosicao(
   altura: number,
   margem: number
 ): MascotePosicao {
+  if (typeof window === 'undefined') {
+    return {
+      x: Number.isFinite(x) ? x : margem,
+      y: Number.isFinite(y) ? y : margem,
+    };
+  }
+  const safeX = Number.isFinite(x) ? x : margem;
+  const safeY = Number.isFinite(y) ? y : margem;
   const maxX = Math.max(margem, window.innerWidth - largura - margem);
   const maxY = Math.max(margem, window.innerHeight - altura - margem);
   return {
-    x: Math.min(Math.max(margem, x), maxX),
-    y: Math.min(Math.max(margem, y), maxY),
+    x: Math.min(Math.max(margem, safeX), maxX),
+    y: Math.min(Math.max(margem, safeY), maxY),
   };
 }
 
@@ -38,13 +52,26 @@ export function useDraggablePosition({
 }: UseDraggablePositionOptions) {
   const elementoRef = useRef<HTMLDivElement | null>(null);
   const salvarRef = useRef(onSalvarPosicao);
-  salvarRef.current = onSalvarPosicao;
+  const resetMoveuTimerRef = useRef<number | null>(null);
 
   const [posicao, setPosicao] = useState<MascotePosicao | null>(posicaoSalva);
   const [arrastando, setArrastando] = useState(false);
 
-  const bridge = (window as unknown as { mascoteDesktop?: BridgeDesktop }).mascoteDesktop;
+  const bridge = obterBridgeDesktop();
   const modoDesktop = Boolean(bridge?.isDesktopMascote || bridge?.isDesktop);
+
+  useEffect(() => {
+    salvarRef.current = onSalvarPosicao;
+  }, [onSalvarPosicao]);
+
+  useEffect(() => {
+    return () => {
+      if (resetMoveuTimerRef.current !== null && typeof window !== 'undefined') {
+        window.clearTimeout(resetMoveuTimerRef.current);
+        resetMoveuTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const estadoArrasteRef = useRef<{
     ativo: boolean;
@@ -76,7 +103,7 @@ export function useDraggablePosition({
   }, [posicaoSalva]);
 
   const ajustarParaJanela = useCallback(() => {
-    if (modoDesktop) return;
+    if (modoDesktop || typeof window === 'undefined') return;
     const el = elementoRef.current;
     const atual = estadoArrasteRef.current.atual;
     if (!el || (!posicaoSalva && !atual.x && !atual.y)) return;
@@ -88,6 +115,7 @@ export function useDraggablePosition({
   }, [margem, modoDesktop, posicaoSalva]);
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
     window.addEventListener('resize', ajustarParaJanela);
     return () => window.removeEventListener('resize', ajustarParaJanela);
   }, [ajustarParaJanela]);
@@ -95,10 +123,17 @@ export function useDraggablePosition({
   const onPointerDown = (e: React.PointerEvent<HTMLElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     const target = e.target as HTMLElement;
-    if (target.closest('button, input, label, .mascote-acoes, .mascote-modal-backdrop')) return;
+    if (target.closest('button, input, label, .mascote-acoes, .mascote-modal-backdrop')) {
+      return;
+    }
 
     const el = elementoRef.current;
     if (!el) return;
+
+    if (resetMoveuTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(resetMoveuTimerRef.current);
+      resetMoveuTimerRef.current = null;
+    }
 
     const rect = el.getBoundingClientRect();
     const baseX = posicao ? posicao.x : rect.left;
@@ -125,7 +160,7 @@ export function useDraggablePosition({
 
     if (modoDesktop) {
       bridge?.dragStart?.(e.screenX, e.screenY);
-    } else {
+    } else if (!posicao) {
       setPosicao({ x: baseX, y: baseY });
     }
   };
@@ -194,9 +229,14 @@ export function useDraggablePosition({
       salvarRef.current(finalPos);
     }
 
-    window.setTimeout(() => {
+    if (typeof window !== 'undefined') {
+      resetMoveuTimerRef.current = window.setTimeout(() => {
+        estadoArrasteRef.current.moveuDeFato = false;
+        resetMoveuTimerRef.current = null;
+      }, 50);
+    } else {
       estadoArrasteRef.current.moveuDeFato = false;
-    }, 0);
+    }
   };
 
   const foiArrastado = () => estadoArrasteRef.current.moveuDeFato;

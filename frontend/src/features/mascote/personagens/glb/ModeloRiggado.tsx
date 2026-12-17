@@ -1,7 +1,15 @@
 // Caminho: frontend/src/features/mascote/personagens/glb/ModeloRiggado.tsx
 import { useEffect, useMemo, useRef, type FC } from 'react';
 import { useGLTF } from '@react-three/drei';
-import { Box3, Color, Mesh, MeshStandardMaterial, Vector3, type Group, type Object3D } from 'three';
+import {
+  Box3,
+  Color,
+  Mesh,
+  MeshStandardMaterial,
+  Vector3,
+  type Group,
+  type Object3D,
+} from 'three';
 import { clone as clonarComEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { MascoteHumor } from '../../types/mascote';
 import type { ConfigRig, RefMovimento } from './tiposRig';
@@ -23,7 +31,9 @@ export interface ModeloRiggadoProps {
 function enquadrar(objeto: Object3D, altura: number, baseY: number) {
   objeto.updateMatrixWorld(true);
   const tamanho = new Box3().setFromObject(objeto).getSize(new Vector3());
-  objeto.scale.multiplyScalar(altura / Math.max(tamanho.x, tamanho.y, tamanho.z, 0.0001));
+  objeto.scale.multiplyScalar(
+    altura / Math.max(tamanho.x, tamanho.y, tamanho.z, 0.0001)
+  );
   objeto.updateMatrixWorld(true);
   const caixa = new Box3().setFromObject(objeto);
   const centro = caixa.getCenter(new Vector3());
@@ -37,7 +47,9 @@ function prepararMateriais(objeto: Object3D): MeshStandardMaterial[] {
   const criados: MeshStandardMaterial[] = [];
   objeto.traverse((obj) => {
     obj.frustumCulled = false;
-    if (!(obj instanceof Mesh) || !(obj.material instanceof MeshStandardMaterial)) return;
+    if (!(obj instanceof Mesh) || !(obj.material instanceof MeshStandardMaterial)) {
+      return;
+    }
     const mat = obj.material.clone();
     mat.metalness = 0.2;
     mat.roughness = 0.5;
@@ -76,7 +88,23 @@ export const ModeloRiggado: FC<ModeloRiggadoProps> = ({
     });
   }, [materiais, tinta, brilho]);
 
-  useAnimacaoRig({ modelo, raizRef, config, humor, falando, olhar, forma, velocidade, movimento });
+  useEffect(() => {
+    return () => {
+      materiais.forEach((m) => m.dispose());
+    };
+  }, [materiais]);
+
+  useAnimacaoRig({
+    modelo,
+    raizRef,
+    config,
+    humor,
+    falando,
+    olhar,
+    forma,
+    velocidade,
+    movimento,
+  });
 
   return (
     <group ref={raizRef}>

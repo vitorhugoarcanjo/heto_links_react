@@ -1,102 +1,55 @@
 // Caminho: frontend/src/features/mascote/components/MascoteCena3D.tsx
 import {
-  Component,
   Suspense,
+  memo,
+  useCallback,
+  useEffect,
   useMemo,
   useRef,
-  type ErrorInfo,
+  useState,
+  type CSSProperties,
   type FC,
-  type ReactNode,
 } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, type RootState } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
-import { Box3, Color, MathUtils, Vector3, type Group, type Object3D } from 'three';
+import {
+  Box3,
+  Color,
+  MathUtils,
+  Vector3,
+  type Group,
+  type Material,
+  type Mesh,
+  type Object3D,
+} from 'three';
 import { clone as clonarComEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { MascoteHumor, MascotePersonagemId } from '../types/mascote';
 import {
+  listarDefinicoesPersonagens,
   obterDefinicaoPersonagem,
-  REGISTRO_PERSONAGENS,
+  resolverFormaPersonagem,
 } from '../personagens/registroPersonagens';
-import {
-  GOKU_FORMAS_CONFIG,
-  type GokuFormaId,
-} from '../personagens/goku/config';
-import { GokuEfeitos } from '../personagens/goku/efeitos';
-import type { FreezaFormaId } from '../personagens/freeza/config';
-import type { SanguiniusFormaId } from '../personagens/sanguinius/config';
+import { TAMANHO_BONECO } from '../config/tamanho';
 import type { RefMovimento } from '../personagens/glb/tiposRig';
 import { ContextoArraste, type ConfigArraste } from './rig/contextoArraste';
+import { ErroBoundary } from './shared/ErroBoundary';
+import { resolverIconePersonagem } from './shared/iconePersonagem';
 
 export interface MascoteCena3DProps {
   personagem: MascotePersonagemId;
   humor: MascoteHumor;
-  formaGoku?: GokuFormaId;
-  formaFreeza?: FreezaFormaId;
-  formaSanguinius?: SanguiniusFormaId;
+  forma?: string;
   size?: number;
   falando?: boolean;
   olhar: { x: number; y: number };
   modelosGlb?: Partial<Record<string, string>>;
-  /** Movimento do arraste (ref vinda do MascoteWidget) */
   movimento?: RefMovimento;
 }
 
 const URLS_GLB_PADRAO: Partial<Record<string, string>> = {};
-
-interface ErrorBoundaryProps {
-  fallback: ReactNode;
-  children: ReactNode;
-}
-
-interface ErrorBoundaryState {
-  falhou: boolean;
-}
-
-class ErroModeloGlbBoundary extends Component<
-  ErrorBoundaryProps,
-  ErrorBoundaryState
-> {
-  state: ErrorBoundaryState = { falhou: false };
-
-  static getDerivedStateFromError(): ErrorBoundaryState {
-    return { falhou: true };
-  }
-
-  componentDidCatch(_error: Error, _info: ErrorInfo) {
-    // Fallback automatico para o componente 3D do personagem
-  }
-
-  componentDidUpdate(prevProps: ErrorBoundaryProps) {
-    if (prevProps.children !== this.props.children && this.state.falhou) {
-      this.setState({ falhou: false });
-    }
-  }
-
-  render() {
-    if (this.state.falhou) return this.props.fallback;
-    return this.props.children;
-  }
-}
-
-class ErroWebglBoundary extends Component<
-  ErrorBoundaryProps,
-  ErrorBoundaryState
-> {
-  state: ErrorBoundaryState = { falhou: false };
-
-  static getDerivedStateFromError(): ErrorBoundaryState {
-    return { falhou: true };
-  }
-
-  componentDidCatch(_error: Error, _info: ErrorInfo) {
-    // Fallback visual HTML/CSS quando o contexto WebGL falhar
-  }
-
-  render() {
-    if (this.state.falhou) return this.props.fallback;
-    return this.props.children;
-  }
-}
+const CAMERA_CONFIG = { position: [0, 0.14, 5.25] as [number, number, number], fov: 38 };
+const DPR_MINIATURA = 1 as const;
+const DPR_PADRAO: [number, number] = [1, 2];
 
 let cacheSuporteWebgl: boolean | null = null;
 
@@ -132,18 +85,7 @@ function verificarSuporteWebgl(): boolean {
   }
 }
 
-const ICONE_FALLBACK_POR_AMBIENTE: Record<
-  'aura' | 'faiscas' | 'asas' | 'calmo' | 'caos',
-  string
-> = {
-  aura: '🔥',
-  asas: '🪽',
-  faiscas: '🤖',
-  calmo: '🐾',
-  caos: '⚡',
-};
-
-function normalizarCenaGlb(clone: Object3D, alturaAlvo = 1.95) {
+function normalizarCenaGlb(clone: Object3D, alturaAlvo = 1.9) {
   clone.position.set(0, 0, 0);
   clone.rotation.set(0, 0, 0);
   clone.scale.setScalar(1);
@@ -154,7 +96,8 @@ function normalizarCenaGlb(clone: Object3D, alturaAlvo = 1.95) {
   box.getSize(tamanho);
 
   const maiorDimensao = Math.max(tamanho.y, tamanho.x, tamanho.z, 0.0001);
-  const escala = alturaAlvo / maiorDimensao;
+  const escalaBruta = alturaAlvo / maiorDimensao;
+  const escala = Math.min(Math.max(escalaBruta, 0.05), 25);
   clone.scale.setScalar(escala);
   clone.updateMatrixWorld(true);
 
@@ -167,44 +110,75 @@ function normalizarCenaGlb(clone: Object3D, alturaAlvo = 1.95) {
   clone.position.y = -0.82 - boxEscalado.min.y;
 }
 
-function ModeloExternoGlb({
-  url,
-  personagem,
-  formaGoku,
-  humor,
-  olhar,
-}: {
+function descartarCloneGlb(raiz: Object3D) {
+  const materiais = new Set<Material>();
+  raiz.traverse((obj) => {
+    const mesh = obj as Mesh;
+    if (mesh.isMesh) {
+      mesh.geometry?.dispose?.();
+      const mat = mesh.material;
+      if (Array.isArray(mat)) {
+        mat.forEach((m) => materiais.add(m));
+      } else if (mat) {
+        materiais.add(mat);
+      }
+    }
+  });
+  materiais.forEach((m) => m.dispose?.());
+}
+
+const ModeloExternoGlb: FC<{
   url: string;
   personagem: MascotePersonagemId;
-  formaGoku: GokuFormaId;
+  forma?: string;
   humor: MascoteHumor;
+  falando: boolean;
   olhar: { x: number; y: number };
-}) {
+}> = memo(({ url, personagem, forma, humor, falando, olhar }) => {
   const { scene } = useGLTF(url);
   const raizRef = useRef<Group>(null);
-  const vivo = useRef({ humor, olhar });
-  vivo.current = { humor, olhar };
+  const vivoRef = useRef({ humor, falando, olhar });
+  const headInfoRef = useRef<{
+    bone: Object3D | null;
+    restX: number;
+    restY: number;
+  }>({ bone: null, restX: 0, restY: 0 });
 
-  const { cenaClonada, headBone, headRestX, headRestY } = useMemo(() => {
-    // mantém a malha ligada aos ossos em modelos .glb com esqueleto
+  useEffect(() => {
+    vivoRef.current = { humor, falando, olhar };
+  }, [humor, falando, olhar]);
+
+  const definicao = useMemo(
+    () => obterDefinicaoPersonagem(personagem),
+    [personagem]
+  );
+  const EfeitosGlb = definicao.efeitosGlb;
+
+  const cenaClonada = useMemo(() => {
     const clone = clonarComEsqueleto(scene);
-    normalizarCenaGlb(clone, 1.95);
+    normalizarCenaGlb(clone, 1.9);
+    return clone;
+  }, [scene]);
 
+  useEffect(() => {
     let foundHead: Object3D | null = null;
-    clone.traverse((obj) => {
+    cenaClonada.traverse((obj) => {
       if (!foundHead && /head/i.test(obj.name)) {
         foundHead = obj;
       }
     });
-
     const headObj = foundHead as Object3D | null;
-    return {
-      cenaClonada: clone,
-      headBone: headObj,
-      headRestX: headObj ? headObj.rotation.x : 0,
-      headRestY: headObj ? headObj.rotation.y : 0,
+    headInfoRef.current = {
+      bone: headObj,
+      restX: headObj ? headObj.rotation.x : 0,
+      restY: headObj ? headObj.rotation.y : 0,
     };
-  }, [scene]);
+
+    return () => {
+      headInfoRef.current = { bone: null, restX: 0, restY: 0 };
+      descartarCloneGlb(cenaClonada);
+    };
+  }, [cenaClonada]);
 
   useFrame((state, rawDelta) => {
     const raiz = raizRef.current;
@@ -215,7 +189,7 @@ function ModeloExternoGlb({
       MathUtils.lerp(cur, target, 1 - Math.exp(-speed * dt));
 
     const t = state.clock.elapsedTime;
-    const { humor: h, olhar: o } = vivo.current;
+    const { humor: h, falando: fal, olhar: o } = vivoRef.current;
 
     const pulo =
       h === 'feliz' || h === 'animado' || h === 'clicado'
@@ -224,150 +198,206 @@ function ModeloExternoGlb({
           ? -0.04
           : Math.sin(t * 2.1) * 0.01;
 
-    const tremor = h === 'doidao' || h === 'bravo' ? Math.sin(t * 40) * 0.018 : 0;
+    const balancoFala = fal ? Math.sin(t * 14) * 0.025 : 0;
+    const tremor =
+      h === 'doidao' || h === 'bravo' ? Math.sin(t * 40) * 0.018 : 0;
 
-    raiz.position.y = damp(raiz.position.y, pulo, 11);
+    raiz.position.y = damp(raiz.position.y, pulo + Math.abs(balancoFala) * 0.4, 11);
     raiz.position.x = damp(raiz.position.x, tremor, 22);
     raiz.rotation.y = damp(raiz.rotation.y, o.x * 0.36, 9);
-    raiz.rotation.x = damp(raiz.rotation.x, -o.y * 0.12, 9);
+    raiz.rotation.x = damp(raiz.rotation.x, -o.y * 0.12 + balancoFala, 9);
 
+    const { bone: headBone, restX, restY } = headInfoRef.current;
     if (headBone) {
-      headBone.rotation.x = damp(headBone.rotation.x, headRestX - o.y * 0.18, 10);
-      headBone.rotation.y = damp(headBone.rotation.y, headRestY + o.x * 0.2, 10);
+      headBone.rotation.x = damp(
+        headBone.rotation.x,
+        restX - o.y * 0.18 + balancoFala * 1.3,
+        10
+      );
+      headBone.rotation.y = damp(headBone.rotation.y, restY + o.x * 0.2, 10);
     }
   });
 
-  const gokuCfg = GOKU_FORMAS_CONFIG[formaGoku] ?? GOKU_FORMAS_CONFIG.base;
-  const mostrarAuraGoku = personagem === 'goku' && gokuCfg.auraOpacidade > 0;
-
   return (
     <group ref={raizRef}>
-      {mostrarAuraGoku && <GokuEfeitos cfg={gokuCfg} />}
+      {EfeitosGlb && <EfeitosGlb humor={humor} forma={forma} />}
       <primitive object={cenaClonada} />
     </group>
   );
-}
+});
 
-function resolverFormaAtiva(props: MascoteCena3DProps): string | undefined {
-  if (props.personagem === 'goku') return props.formaGoku ?? 'base';
-  if (props.personagem === 'freeza') return props.formaFreeza ?? 'final';
-  if (props.personagem === 'sanguinius') return props.formaSanguinius ?? 'base';
-  return undefined;
-}
+ModeloExternoGlb.displayName = 'ModeloExternoGlb';
 
-function resolverUrlGlb(props: MascoteCena3DProps): string | undefined {
-  const definicao = obterDefinicaoPersonagem(props.personagem);
+function resolverUrlGlb(
+  definicaoId: string,
+  personagem: MascotePersonagemId,
+  glbUrlDefinicao?: string,
+  modelosGlb?: Partial<Record<string, string>>
+): string | undefined {
   return (
-    props.modelosGlb?.[props.personagem] ??
-    definicao.glbUrl ??
-    URLS_GLB_PADRAO[props.personagem]
+    modelosGlb?.[definicaoId] ??
+    modelosGlb?.[personagem] ??
+    glbUrlDefinicao ??
+    URLS_GLB_PADRAO[definicaoId]
   );
 }
 
-const BonecoPorPersonagem: FC<MascoteCena3DProps> = ({
-  personagem,
-  humor,
-  formaGoku = 'base',
-  formaFreeza = 'final',
-  formaSanguinius = 'base',
-  falando = false,
-  olhar,
-  modelosGlb,
-  movimento,
-}) => {
-  const definicao = obterDefinicaoPersonagem(personagem);
-  const Componente3D =
-    definicao.componente3D ?? REGISTRO_PERSONAGENS.robo?.componente3D;
+const BonecoPorPersonagem: FC<
+  MascoteCena3DProps & { formaResolvida?: string; urlGlb?: string }
+> = memo(({ personagem, humor, formaResolvida, falando = false, olhar, urlGlb, movimento }) => {
+  const definicao = useMemo(
+    () => obterDefinicaoPersonagem(personagem),
+    [personagem]
+  );
+
+  const Componente3D = useMemo(
+    () =>
+      definicao.componente3D ??
+      listarDefinicoesPersonagens().find((d) => Boolean(d.componente3D))
+        ?.componente3D,
+    [definicao.componente3D]
+  );
 
   if (!Componente3D) return null;
-
-  const forma = resolverFormaAtiva({
-    personagem,
-    humor,
-    formaGoku,
-    formaFreeza,
-    formaSanguinius,
-    falando,
-    olhar,
-    modelosGlb,
-  });
-
-  const glbUrl = resolverUrlGlb({
-    personagem,
-    humor,
-    formaGoku,
-    formaFreeza,
-    formaSanguinius,
-    falando,
-    olhar,
-    modelosGlb,
-  });
 
   return (
     <Componente3D
       humor={humor}
-      forma={forma}
+      forma={formaResolvida}
       falando={falando}
       olhar={olhar}
-      glbUrl={glbUrl}
+      glbUrl={urlGlb}
       movimento={movimento}
     />
   );
-};
+});
 
-const ESCALA_PADRAO = 1.38;
+BonecoPorPersonagem.displayName = 'BonecoPorPersonagem';
 
-function calcularDimensaoAutomatica(baseSize: number, personagem: MascotePersonagemId) {
-  // cada boneco define o próprio tamanho no registro; miniaturas usam sempre o padrão
-  const escalaDoBoneco = obterDefinicaoPersonagem(personagem).escalaWidget;
-  const multiplicador = baseSize >= 100 ? (escalaDoBoneco ?? ESCALA_PADRAO) : ESCALA_PADRAO;
-  const largura = Math.max(88, Math.round(baseSize * multiplicador));
-  const altura = Math.max(
-    100,
-    Math.round(baseSize * multiplicador + (baseSize >= 100 ? 22 : 14))
-  );
-  return { largura, altura };
-}
+export const MascoteCena3D: FC<MascoteCena3DProps> = memo((props) => {
+  const [contextoPerdido, setContextoPerdido] = useState(false);
+  const glDomRef = useRef<HTMLCanvasElement | null>(null);
+  const listenersRef = useRef<{
+    lost: (ev: Event) => void;
+    restored: () => void;
+  } | null>(null);
 
-export const MascoteCena3D: FC<MascoteCena3DProps> = (props) => {
-  const baseTamanho = props.size ?? 144;
-  const formaGoku = props.formaGoku ?? 'base';
-  const { largura, altura } = calcularDimensaoAutomatica(baseTamanho, props.personagem);
-  const usarGlbExternoNoContainer = props.personagem !== 'sanguinius';
-  const urlGlb = usarGlbExternoNoContainer ? resolverUrlGlb(props) : undefined;
-  const fallbackPersonagem = <BonecoPorPersonagem {...props} />;
+  const baseTamanho = props.size ?? TAMANHO_BONECO;
   const isMiniatura = baseTamanho < 100;
-  const definicaoArraste = obterDefinicaoPersonagem(props.personagem);
   const webglDisponivel = useMemo(() => verificarSuporteWebgl(), []);
+
+  const definicao = useMemo(
+    () => obterDefinicaoPersonagem(props.personagem),
+    [props.personagem]
+  );
+
+  const formaAtiva = useMemo(
+    () => resolverFormaPersonagem(definicao.id, props.forma),
+    [definicao.id, props.forma]
+  );
+
+  const urlGlbResolvida = useMemo(
+    () =>
+      resolverUrlGlb(
+        definicao.id,
+        props.personagem,
+        definicao.glbUrl,
+        props.modelosGlb
+      ),
+    [definicao.id, definicao.glbUrl, props.modelosGlb, props.personagem]
+  );
+
+  const urlGlbNoContainer = definicao.renderizarGlbProprio
+    ? undefined
+    : urlGlbResolvida;
 
   const ctxArraste = useMemo<ConfigArraste | null>(
     () =>
       props.movimento
         ? {
             movimento: props.movimento,
-            intensidade: definicaoArraste.intensidadeArraste ?? 1,
-            estilo: definicaoArraste.estiloArraste ?? 'bater',
+            intensidade: definicao.intensidadeArraste ?? 1,
+            estilo: definicao.estiloArraste ?? 'bater',
           }
         : null,
-    [props.movimento, definicaoArraste.intensidadeArraste, definicaoArraste.estiloArraste]
+    [props.movimento, definicao.intensidadeArraste, definicao.estiloArraste]
   );
 
-  const formaAtiva = resolverFormaAtiva(props);
-  const iconeFallback =
-    ICONE_FALLBACK_POR_AMBIENTE[definicaoArraste.efeitos.efeitoAmbiente] ?? '🤖';
+  const canvasStyle = useMemo<CSSProperties>(
+    () => ({
+      width: baseTamanho,
+      height: baseTamanho,
+      background: 'transparent',
+      display: 'block',
+      margin: '0 auto',
+    }),
+    [baseTamanho]
+  );
+
+  const glConfig = useMemo(
+    () => ({
+      alpha: true,
+      antialias: !isMiniatura,
+      preserveDrawingBuffer: !isMiniatura, // necessário para o hit-test por pixel
+      powerPreference: (isMiniatura ? 'default' : 'high-performance') as
+        | 'default'
+        | 'high-performance',
+    }),
+    [isMiniatura]
+  );
+
+  const limparListenersContexto = useCallback(() => {
+    const dom = glDomRef.current;
+    const listeners = listenersRef.current;
+    if (dom && listeners) {
+      dom.removeEventListener('webglcontextlost', listeners.lost);
+      dom.removeEventListener('webglcontextrestored', listeners.restored);
+    }
+    glDomRef.current = null;
+    listenersRef.current = null;
+  }, []);
+
+  useEffect(() => limparListenersContexto, [limparListenersContexto]);
+
+  const handleCanvasCreated = useCallback(
+    ({ gl }: RootState) => {
+      gl.setClearColor(new Color(0x000000), 0);
+      limparListenersContexto();
+
+      const dom = gl.domElement;
+      const lost = (ev: Event) => {
+        ev.preventDefault();
+        setContextoPerdido(true);
+      };
+      const restored = () => {
+        setContextoPerdido(false);
+      };
+
+      dom.addEventListener('webglcontextlost', lost);
+      dom.addEventListener('webglcontextrestored', restored);
+      glDomRef.current = dom;
+      listenersRef.current = { lost, restored };
+    },
+    [limparListenersContexto]
+  );
+
+  const iconeFallback = useMemo(
+    () => resolverIconePersonagem(definicao),
+    [definicao]
+  );
 
   const fallbackSemWebgl = (
     <div
       style={{
-        width: largura,
-        height: altura,
-        borderRadius: 18,
+        width: baseTamanho,
+        height: baseTamanho,
+        borderRadius: 16,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
         gap: 4,
-        padding: 10,
+        padding: 8,
         textAlign: 'center',
         background:
           'radial-gradient(circle at 50% 25%, rgba(56, 189, 248, 0.24), rgba(15, 23, 42, 0.92))',
@@ -376,16 +406,23 @@ export const MascoteCena3D: FC<MascoteCena3DProps> = (props) => {
         color: '#f8fafc',
         boxSizing: 'border-box',
         userSelect: 'none',
-        transform: `translate3d(${Math.round(props.olhar.x * 4)}px, ${Math.round(props.olhar.y * 4)}px, 0)`,
+        transform: `translate3d(${Math.round(props.olhar.x * 4)}px, ${Math.round(
+          props.olhar.y * 4
+        )}px, 0)`,
         transition: 'transform 120ms ease-out',
       }}
       title="Modo visual 2D ativo (WebGL indisponível nesta janela)"
     >
-      <span style={{ fontSize: Math.max(26, Math.round(altura * 0.26)), lineHeight: 1 }}>
+      <span
+        style={{
+          fontSize: Math.max(22, Math.round(baseTamanho * 0.24)),
+          lineHeight: 1,
+        }}
+      >
         {iconeFallback}
       </span>
       <strong style={{ fontSize: isMiniatura ? 11 : 13, lineHeight: 1.2 }}>
-        {definicaoArraste.nome}
+        {definicao.nome}
       </strong>
       {!isMiniatura && (
         <span style={{ fontSize: 10, opacity: 0.8 }}>
@@ -396,48 +433,64 @@ export const MascoteCena3D: FC<MascoteCena3DProps> = (props) => {
     </div>
   );
 
-  if (!webglDisponivel) {
+  if (!webglDisponivel || contextoPerdido) {
     return fallbackSemWebgl;
   }
 
+  const fallbackPersonagem = (
+    <BonecoPorPersonagem
+      {...props}
+      formaResolvida={formaAtiva}
+      urlGlb={urlGlbResolvida}
+    />
+  );
+
   return (
-    <ErroWebglBoundary fallback={fallbackSemWebgl}>
+    <ErroBoundary fallback={fallbackSemWebgl}>
       <Canvas
-        style={{ width: largura, height: altura, background: 'transparent' }}
-        camera={{ position: [0, 0.18, 4.72], fov: 38 }}
-        dpr={isMiniatura ? 1 : [1, 2]}
-        gl={{
-          alpha: true,
-          antialias: !isMiniatura,
-          powerPreference: isMiniatura ? 'default' : 'high-performance',
-        }}
-        onCreated={({ gl }) => {
-          gl.setClearColor(new Color(0x000000), 0);
-        }}
+        style={canvasStyle}
+        camera={CAMERA_CONFIG}
+        dpr={isMiniatura ? DPR_MINIATURA : DPR_PADRAO}
+        gl={glConfig}
+        onCreated={handleCanvasCreated}
       >
         <ContextoArraste.Provider value={ctxArraste}>
           <ambientLight intensity={0.45} />
           <hemisphereLight args={['#f8fafc', '#1e293b', 0.45]} />
-          <directionalLight position={[2.6, 3.8, 3.8]} intensity={1.45} color="#ffffff" />
-          <directionalLight position={[-2.8, 1.8, -2.6]} intensity={0.55} color="#e0f2fe" />
+          <directionalLight
+            position={[2.6, 3.8, 3.8]}
+            intensity={1.45}
+            color="#ffffff"
+          />
+          <directionalLight
+            position={[-2.8, 1.8, -2.6]}
+            intensity={0.55}
+            color="#e0f2fe"
+          />
 
-          {urlGlb ? (
-            <ErroModeloGlbBoundary fallback={fallbackPersonagem}>
+          {urlGlbNoContainer ? (
+            <ErroBoundary
+              key={urlGlbNoContainer}
+              fallback={fallbackPersonagem}
+            >
               <Suspense fallback={fallbackPersonagem}>
                 <ModeloExternoGlb
-                  url={urlGlb}
+                  url={urlGlbNoContainer}
                   personagem={props.personagem}
-                  formaGoku={formaGoku}
+                  forma={formaAtiva}
                   humor={props.humor}
+                  falando={Boolean(props.falando)}
                   olhar={props.olhar}
                 />
               </Suspense>
-            </ErroModeloGlbBoundary>
+            </ErroBoundary>
           ) : (
             fallbackPersonagem
           )}
         </ContextoArraste.Provider>
       </Canvas>
-    </ErroWebglBoundary>
+    </ErroBoundary>
   );
-};
+});
+
+MascoteCena3D.displayName = 'MascoteCena3D';

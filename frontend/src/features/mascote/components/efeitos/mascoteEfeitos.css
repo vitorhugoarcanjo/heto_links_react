@@ -1,3 +1,4 @@
+/* Caminho: frontend/src/features/mascote/components/efeitos/mascoteEfeitos.css */
 /* ================================================================== */
 /* Camada de efeitos (partículas) por cima do boneco. Não captura mouse. */
 /* ================================================================== */
@@ -329,6 +330,6 @@
 @media (prefers-reduced-motion: reduce) {
   .mascote-efeitos * {
     animation: none !important;
-    opacity: 0;
+    opacity: 0 !important;
   }
 }

@@ -56,11 +56,28 @@ function buildLoftedGeometry(
     indices.push(topCenterIdx, topRingStart + j, topRingStart + j + 1);
   }
 
+  if (ty < by) {
+    for (let k = 0; k < indices.length; k += 3) {
+      [indices[k + 1], indices[k + 2]] = [indices[k + 2], indices[k + 1]];
+    }
+  }
+
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
+
+  const normais = geo.attributes.normal;
+  const n = new THREE.Vector3();
+  const m = new THREE.Vector3();
+  for (let i = 0; i <= rings; i++) {
+    const a = i * stride;
+    const b = a + radialSegs;
+    n.fromBufferAttribute(normais, a).add(m.fromBufferAttribute(normais, b)).normalize();
+    normais.setXYZ(a, n.x, n.y, n.z);
+    normais.setXYZ(b, n.x, n.y, n.z);
+  }
   return geo;
 }
 
@@ -133,9 +150,9 @@ export function getArmGeometry(): THREE.BufferGeometry {
   return armGeoCache;
 }
 
-let giSleeveGeoCache: THREE.BufferGeometry | null = null;
-export function getGiSleeveGeometry(): THREE.BufferGeometry {
-  if (giSleeveGeoCache) return giSleeveGeoCache;
+let wideSleeveGeoCache: THREE.BufferGeometry | null = null;
+export function getWideSleeveGeometry(): THREE.BufferGeometry {
+  if (wideSleeveGeoCache) return wideSleeveGeoCache;
 
   const stops: RingSample[] = [
     { y: 0.04, rx: 0.105, rz: 0.1 },
@@ -143,11 +160,11 @@ export function getGiSleeveGeometry(): THREE.BufferGeometry {
     { y: -0.135, rx: 0.132, rz: 0.122 },
   ];
 
-  giSleeveGeoCache = buildLoftedGeometry(8, 20, (t, theta) => {
+  wideSleeveGeoCache = buildLoftedGeometry(8, 20, (t, theta) => {
     const r = lerpRing(stops, t);
     return [r.rx * Math.sin(theta), r.y, r.rz * Math.cos(theta)];
   });
-  return giSleeveGeoCache;
+  return wideSleeveGeoCache;
 }
 
 let legPantsGeoCache: THREE.BufferGeometry | null = null;
@@ -219,56 +236,6 @@ export function getAnimeHeadGeometry(): THREE.BufferGeometry {
 
   geo.computeVertexNormals();
   animeHeadGeoCache = geo;
-  return geo;
-}
-
-let giCollarGeoCache: THREE.BufferGeometry | null = null;
-export function getGiCollarGeometry(): THREE.BufferGeometry {
-  if (giCollarGeoCache) return giCollarGeoCache;
-
-  const shape = new THREE.Shape();
-  shape.moveTo(-0.15, 0.19);
-  shape.lineTo(-0.08, 0.21);
-  shape.lineTo(0, -0.02);
-  shape.lineTo(0.08, 0.21);
-  shape.lineTo(0.15, 0.19);
-  shape.lineTo(0.035, -0.09);
-  shape.lineTo(-0.035, -0.09);
-  shape.closePath();
-
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.045,
-    bevelEnabled: true,
-    bevelThickness: 0.012,
-    bevelSize: 0.01,
-    bevelSegments: 2,
-  });
-  geo.computeVertexNormals();
-  giCollarGeoCache = geo;
-  return geo;
-}
-
-let obiTailGeoCache: THREE.BufferGeometry | null = null;
-export function getObiTailGeometry(): THREE.BufferGeometry {
-  if (obiTailGeoCache) return obiTailGeoCache;
-
-  const shape = new THREE.Shape();
-  shape.moveTo(-0.026, 0);
-  shape.lineTo(0.026, 0);
-  shape.lineTo(0.044, -0.22);
-  shape.lineTo(0.0, -0.25);
-  shape.lineTo(-0.042, -0.21);
-  shape.closePath();
-
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.018,
-    bevelEnabled: true,
-    bevelThickness: 0.006,
-    bevelSize: 0.005,
-    bevelSegments: 2,
-  });
-  geo.computeVertexNormals();
-  obiTailGeoCache = geo;
   return geo;
 }
 
@@ -376,82 +343,6 @@ export function createHairSpikeGeometry(curveZ = 0.18, curveX = 0): THREE.Buffer
   return geo;
 }
 
-export function createSsj3ManeGeometry(
-  spreadX: number,
-  lengthDrop: number,
-  backArc: number
-): THREE.BufferGeometry {
-  const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(spreadX * 0.22, 0.1, -0.28),
-    new THREE.Vector3(spreadX * 0.78, -lengthDrop * 0.26, -0.38 - backArc * 0.4),
-    new THREE.Vector3(spreadX * 1.0, -lengthDrop * 0.6, -0.44 - backArc),
-    new THREE.Vector3(spreadX * 0.84, -lengthDrop * 0.86, -0.36 - backArc * 0.45),
-    new THREE.Vector3(spreadX * 0.58, -lengthDrop, -0.24),
-  ]);
-
-  const segs = 18;
-  const radial = 6;
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
-
-  const points = curve.getPoints(segs);
-  const rightRef = new THREE.Vector3(1, 0, 0);
-  const tangent = new THREE.Vector3();
-  const binormal = new THREE.Vector3();
-  const normal = new THREE.Vector3();
-
-  for (let i = 0; i <= segs; i++) {
-    const t = i / segs;
-    const p = points[i];
-
-    if (i < segs) {
-      tangent.subVectors(points[i + 1], p).normalize();
-    } else {
-      tangent.subVectors(p, points[i - 1]).normalize();
-    }
-
-    binormal.crossVectors(tangent, rightRef).normalize();
-    normal.crossVectors(binormal, tangent).normalize();
-
-    const envelope = (1 - t) * (0.78 + 0.68 * Math.sin(t * Math.PI * 0.78));
-    const widthX = 0.185 * envelope;
-    const thickZ = 0.105 * envelope;
-
-    for (let j = 0; j <= radial; j++) {
-      const u = j / radial;
-      const theta = u * Math.PI * 2;
-      const lx = Math.cos(theta) * widthX;
-      const lz = Math.sin(theta) * thickZ;
-
-      positions.push(
-        p.x + normal.x * lx + binormal.x * lz,
-        p.y + normal.y * lx + binormal.y * lz,
-        p.z + normal.z * lx + binormal.z * lz
-      );
-      uvs.push(u, t);
-    }
-  }
-
-  const stride = radial + 1;
-  for (let i = 0; i < segs; i++) {
-    for (let j = 0; j < radial; j++) {
-      const a = i * stride + j;
-      const b = a + 1;
-      const c = (i + 1) * stride + j + 1;
-      const d = (i + 1) * stride + j;
-      indices.push(a, d, c, a, c, b);
-    }
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  return geo;
-}
-
 let auraShellGeoCache: THREE.BufferGeometry | null = null;
 export function getAuraShellGeometry(): THREE.BufferGeometry {
   if (auraShellGeoCache) return auraShellGeoCache;
@@ -467,4 +358,29 @@ export function getAuraShellGeometry(): THREE.BufferGeometry {
   ];
   auraShellGeoCache = new THREE.LatheGeometry(pts, 32);
   return auraShellGeoCache;
+}
+
+export function createOrbitalPointsGeometry(
+  count: number,
+  radiusBase: number,
+  radiusSpread: number,
+  yMin: number,
+  ySpan: number,
+  zScale = 0.75
+): THREE.BufferGeometry {
+  const safeCount = Math.max(1, Math.floor(count));
+  const arr = new Float32Array(safeCount * 3);
+
+  for (let i = 0; i < safeCount; i++) {
+    const ang = (i / safeCount) * Math.PI * 2 + (i % 5) * 0.23;
+    const r = radiusBase + ((i * 7) % 5) * (radiusSpread / 4);
+    const y = yMin + ((i * 11) % 7) * (ySpan / 6);
+    arr[i * 3] = Math.cos(ang) * r;
+    arr[i * 3 + 1] = y;
+    arr[i * 3 + 2] = Math.sin(ang) * r * zScale;
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+  return geo;
 }

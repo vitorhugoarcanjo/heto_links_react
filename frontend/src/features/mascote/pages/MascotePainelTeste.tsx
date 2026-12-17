@@ -1,12 +1,15 @@
 // Caminho: frontend/src/features/mascote/pages/MascotePainelTeste.tsx
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   MASCOTE_HUMORES,
-  MASCOTE_PERSONAGENS,
   type MascoteCategoriaEvento,
   type MascoteHumor,
   type MascotePersonagemId,
 } from '../types/mascote';
+import {
+  listarDefinicoesPersonagens,
+  obterIdPersonagemPadrao,
+} from '../personagens/registroPersonagens';
 import {
   buscarFrasesMascoteIa,
   consultarMascoteIa,
@@ -86,14 +89,21 @@ function obterBaseUrlPadrao(baseUrlInicial?: string): string {
 
 export const MascotePainelTeste: React.FC<MascotePainelTesteProps> = ({
   baseUrlInicial,
-  personagemInicial = 'robo',
+  personagemInicial,
   formaInicial = '',
 }) => {
   const { toastSuccess, toastError, toastWarning, toastInfo } = useToast();
 
+  const personagensDisponiveis = useMemo(
+    () => listarDefinicoesPersonagens(),
+    []
+  );
+
   const [aberto, setAberto] = useState(true);
   const [baseUrl, setBaseUrl] = useState(() => obterBaseUrlPadrao(baseUrlInicial));
-  const [personagem, setPersonagem] = useState<MascotePersonagemId>(personagemInicial);
+  const [personagem, setPersonagem] = useState<MascotePersonagemId>(
+    () => personagemInicial || obterIdPersonagemPadrao()
+  );
   const [forma, setForma] = useState(formaInicial);
   const [categoria, setCategoria] = useState<MascoteCategoriaEvento>('sistema');
   const [humor, setHumor] = useState<MascoteHumor>('feliz');
@@ -594,7 +604,7 @@ export const MascotePainelTeste: React.FC<MascotePainelTesteProps> = ({
               value={personagem}
               onChange={(e) => setPersonagem(e.target.value as MascotePersonagemId)}
             >
-              {MASCOTE_PERSONAGENS.map((p) => (
+              {personagensDisponiveis.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.nome} ({p.id})
                 </option>
@@ -638,7 +648,7 @@ export const MascotePainelTeste: React.FC<MascotePainelTesteProps> = ({
               className={styles['mascote-debug-input']}
               value={forma}
               onChange={(e) => setForma(e.target.value)}
-              placeholder="ex: ssj, padrao"
+              placeholder="ex: base, forma_alternativa"
             />
           </label>
           <label className={styles['mascote-debug-field']}>

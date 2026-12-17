@@ -1,0 +1,275 @@
+/* Caminho: frontend/src/features/mascote/styles/widget.module.css */
+
+/* ---------------- Container flutuante ---------------- */
+/* O container nunca captura o mouse: só boneco, balão, botões e barrinha. */
+.flutuante {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  user-select: none;
+  touch-action: none;
+  pointer-events: none;
+  color: #f8fafc;
+}
+
+.desktopRoot {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  width: 100%;
+  min-height: 100%;
+  padding: 12px 10px 10px;
+  box-sizing: border-box;
+  background: transparent !important;
+}
+
+/* Controlado por data-mascote-desktop="true" no <html> (compatível com qualquer parser CSS Module) */
+:global(html[data-mascote-desktop='true']),
+:global(html[data-mascote-desktop='true']) :global(body),
+:global(html[data-mascote-desktop='true']) :global(#root) {
+  background: transparent !important;
+}
+
+.arrastando,
+.arrastando * {
+  cursor: grabbing !important;
+}
+
+/* ---------------- Barra superior de ações (HUD Glass) ---------------- */
+.barraSuperior {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: min(268px, calc(100vw - 24px));
+  max-width: 296px;
+  height: 28px;
+  margin: 0 0 4px;
+  padding: 0 8px 0 10px;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(4px) scale(0.98);
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: 999px;
+  background: linear-gradient(
+    180deg,
+    rgba(18, 28, 48, 0.94) 0%,
+    rgba(9, 14, 26, 0.94) 100%
+  );
+  border: 1px solid rgba(var(--mc-accent, 56, 189, 248), 0.28);
+  box-shadow:
+    0 8px 20px rgba(2, 6, 23, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(12px) saturate(140%);
+  font-size: 11px;
+  box-sizing: border-box;
+  transition:
+    opacity 180ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 180ms;
+}
+
+.controlesAtivos .barraSuperior {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+  transition-delay: 0s;
+}
+
+.statusTexto {
+  flex: 1;
+  min-width: 0;
+  color: #e2e8f0;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.acoes {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+
+.btnAcao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--mc-line, 148, 163, 184), 0.22);
+  background: rgba(30, 41, 59, 0.72);
+  color: #e2e8f0;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 120ms ease;
+}
+
+.btnAcao:hover {
+  background: rgba(var(--mc-accent, 56, 189, 248), 0.22);
+  border-color: rgba(var(--mc-accent, 56, 189, 248), 0.65);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.btnAcao:active {
+  transform: translateY(0) scale(0.95);
+}
+
+/* ---------------- Cena 3D ---------------- */
+.cena {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.cena > :not(.palco) {
+  pointer-events: none;
+}
+
+.palco {
+  pointer-events: auto;
+}
+
+/* useHitTestBoneco marca "false" quando o mouse está sobre pixel transparente:
+   o clique atravessa para o que estiver embaixo do boneco */
+.palco[data-mascote-hit='false'] {
+  pointer-events: none;
+}
+
+.palco3d {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  cursor: grab;
+}
+
+/* ---------------- Barrinha inferior (Handle moderno) ---------------- */
+.barraInferior {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+  pointer-events: none;
+}
+
+.barraInferiorBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 15px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--mc-line, 148, 163, 184), 0.2);
+  background: rgba(var(--mc-surface, 10, 16, 29), 0.36);
+  color: rgba(226, 232, 240, 0.55);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  pointer-events: auto;
+  transition:
+    width 180ms ease,
+    background 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.barraInferiorBtn:hover,
+.controlesAtivos .barraInferiorBtn {
+  width: 76px;
+  background: rgba(15, 23, 42, 0.92);
+  border-color: rgba(var(--mc-accent, 56, 189, 248), 0.72);
+  color: #bae6fd;
+  box-shadow: 0 4px 12px rgba(var(--mc-accent, 56, 189, 248), 0.18);
+}
+
+.barraTraco {
+  width: 28px;
+  height: 3px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.92;
+}
+
+/* ---------------- Pílula minimizada ---------------- */
+.pillMinimizado {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 9999;
+  pointer-events: none;
+}
+
+.pillMinimizado.desktopRoot {
+  position: relative;
+  right: auto;
+  bottom: auto;
+}
+
+.pillBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: linear-gradient(
+    180deg,
+    rgba(18, 28, 48, 0.95) 0%,
+    rgba(9, 14, 26, 0.96) 100%
+  );
+  color: #f8fafc;
+  border: 1px solid rgba(var(--mc-accent, 56, 189, 248), 0.32);
+  box-shadow:
+    0 10px 24px rgba(2, 6, 23, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(12px);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  pointer-events: auto;
+  transition:
+    border-color 150ms ease,
+    transform 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.pillBtn:hover {
+  border-color: rgba(var(--mc-accent, 56, 189, 248), 0.78);
+  box-shadow:
+    0 12px 26px rgba(2, 6, 23, 0.52),
+    0 0 0 2px rgba(var(--mc-accent, 56, 189, 248), 0.14);
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .barraSuperior,
+  .btnAcao,
+  .barraInferiorBtn,
+  .pillBtn {
+    transition: none;
+  }
+}

@@ -33,6 +33,10 @@ const TECLAS_IGNORADAS = new Set([
   'Escape',
 ]);
 
+const JANELA_CPS_MS = 2500;
+const HISTERESE_HUMOR_MS = 1400;
+const DURACAO_SUSTO_MS = 1600;
+
 const obterBridgeTeclado = () =>
   (window as unknown as { mascoteDesktop?: MascoteTecladoBridge }).mascoteDesktop;
 
@@ -59,14 +63,16 @@ export function useTypingMood({
   const sustoTimerRef = useRef<number | null>(null);
   const humorEstavelRef = useRef<MascoteHumor>('digitando');
   const mudancaHumorEmRef = useRef<number>(0);
+  const ultimoCpsRef = useRef<number>(0);
 
   useEffect(() => {
     if (!ativo || minimizado) {
+      ultimoCpsRef.current = 0;
       setCps(0);
       setHumorTeclado('digitando');
       humorEstavelRef.current = 'digitando';
       estavaDormindoRef.current = false;
-      if (sustoTimerRef.current) {
+      if (sustoTimerRef.current !== null) {
         window.clearTimeout(sustoTimerRef.current);
         sustoTimerRef.current = null;
       }
@@ -78,18 +84,22 @@ export function useTypingMood({
 
       const agora = Date.now();
       const dormindoAnteriormente =
-        estavaDormindoRef.current || agora - ultimaTeclaEmRef.current >= tempoDormindoMs;
+        estavaDormindoRef.current ||
+        agora - ultimaTeclaEmRef.current >= tempoDormindoMs;
 
       ultimaTeclaEmRef.current = agora;
       teclasRecentesRef.current.push(agora);
-      teclasRecentesRef.current = teclasRecentesRef.current.filter((t) => agora - t <= 2500);
+      teclasRecentesRef.current = teclasRecentesRef.current.filter(
+        (t) => agora - t <= JANELA_CPS_MS
+      );
 
       if (dormindoAnteriormente) {
         estavaDormindoRef.current = false;
         humorEstavelRef.current = 'susto';
         mudancaHumorEmRef.current = agora;
         setHumorTeclado('susto');
-        if (sustoTimerRef.current) {
+
+        if (sustoTimerRef.current !== null) {
           window.clearTimeout(sustoTimerRef.current);
         }
         sustoTimerRef.current = window.setTimeout(() => {
@@ -97,7 +107,7 @@ export function useTypingMood({
           humorEstavelRef.current = 'digitando';
           mudancaHumorEmRef.current = Date.now();
           setHumorTeclado('digitando');
-        }, 1600);
+        }, DURACAO_SUSTO_MS);
       }
     };
 
@@ -108,17 +118,23 @@ export function useTypingMood({
 
     const bridge = obterBridgeTeclado();
     const unsubGlobal = bridge?.onTeclaGlobal?.((payload) => {
+      if (typeof document !== 'undefined' && document.hasFocus()) return;
       registrarTecla(payload?.key);
     });
 
     const intervalo = window.setInterval(() => {
       const agora = Date.now();
-      teclasRecentesRef.current = teclasRecentesRef.current.filter((t) => agora - t <= 2500);
+      teclasRecentesRef.current = teclasRecentesRef.current.filter(
+        (t) => agora - t <= JANELA_CPS_MS
+      );
 
       const cpsAtual = Math.round(teclasRecentesRef.current.length / 2.5);
-      setCps(cpsAtual);
+      if (cpsAtual !== ultimoCpsRef.current) {
+        ultimoCpsRef.current = cpsAtual;
+        setCps(cpsAtual);
+      }
 
-      if (sustoTimerRef.current) {
+      if (sustoTimerRef.current !== null) {
         return;
       }
 
@@ -141,10 +157,9 @@ export function useTypingMood({
         }
       }
 
-      // Evita troca frenética de humor em intervalos curtos (mínimo 1.4s por humor de ritmo)
       if (
         proximoHumor !== humorEstavelRef.current &&
-        agora - mudancaHumorEmRef.current >= 1400
+        agora - mudancaHumorEmRef.current >= HISTERESE_HUMOR_MS
       ) {
         humorEstavelRef.current = proximoHumor;
         mudancaHumorEmRef.current = agora;
@@ -158,7 +173,7 @@ export function useTypingMood({
       window.removeEventListener('keydown', aoKeydown);
       unsubGlobal?.();
       window.clearInterval(intervalo);
-      if (sustoTimerRef.current) {
+      if (sustoTimerRef.current !== null) {
         window.clearTimeout(sustoTimerRef.current);
         sustoTimerRef.current = null;
       }

@@ -1,4 +1,3 @@
-// Caminho: frontend/src/features/mascote/personagens/goku/config.ts
 import type { MascoteHumor, MascoteRajadaTipo } from '../../types/mascote';
 
 export const GOKU_FORMAS = [
@@ -67,10 +66,11 @@ export const GOKU_FORMAS_CONFIG: Record<GokuFormaId, GokuFormaSpec> = {
     particulasCor: '#fb923c',
     particulasQtd: 0,
   },
+
   ssj1: {
     id: 'ssj1',
     nome: 'Super Saiyajin',
-    falaSubir: 'HAAAA! Super Saiyajin ativado! ⚡',
+    falaSubir: 'HAAAA! Super Saiyajin ativado!',
     falaDescer: 'Baixei pra Super Saiyajin!',
     cabelo: '#facc15',
     olho: '#16a34a',
@@ -90,10 +90,11 @@ export const GOKU_FORMAS_CONFIG: Record<GokuFormaId, GokuFormaSpec> = {
     particulasCor: '#fde047',
     particulasQtd: 18,
   },
+
   ssj2: {
     id: 'ssj2',
     nome: 'Super Saiyajin 2',
-    falaSubir: 'Super Saiyajin 2! Sentiu os raios?! ⚡🔥',
+    falaSubir: 'Super Saiyajin 2! Sentiu os raios?!',
     falaDescer: 'Segurei no SSJ2!',
     cabelo: '#fde047',
     olho: '#22c55e',
@@ -116,10 +117,11 @@ export const GOKU_FORMAS_CONFIG: Record<GokuFormaId, GokuFormaSpec> = {
     corRaios: '#fef08a',
     intensidadeRaios: 0.9,
   },
+
   ssj3: {
     id: 'ssj3',
     nome: 'Super Saiyajin 3',
-    falaSubir: 'ESSE É O SUPER SAIYAJIN 3! 💥',
+    falaSubir: 'ESSE É O SUPER SAIYAJIN 3!',
     falaDescer: 'Desci pro SSJ3!',
     cabelo: '#fbbf24',
     olho: '#15803d',
@@ -144,12 +146,13 @@ export const GOKU_FORMAS_CONFIG: Record<GokuFormaId, GokuFormaSpec> = {
     corRaios: '#fde047',
     intensidadeRaios: 1.1,
   },
+
   ssj4: {
     id: 'ssj4',
     nome: 'Super Saiyajin 4',
-    falaSubir: 'Super Saiyajin 4! Poder primal liberado! 🔥',
+    falaSubir: 'Super Saiyajin 4! Poder primal liberado!',
     falaDescer: 'Voltei pro SSJ4!',
-    cabelo: '#1e1b4b',
+    cabelo: '#111111',
     olho: '#facc15',
     escalaTronco: 1.1,
     escalaPonta: 1.12,
@@ -167,10 +170,11 @@ export const GOKU_FORMAS_CONFIG: Record<GokuFormaId, GokuFormaSpec> = {
     particulasCor: '#f87171',
     particulasQtd: 24,
   },
+
   ssg: {
     id: 'ssg',
     nome: 'Super Saiyajin Deus',
-    falaSubir: 'Super Saiyajin Deus! Ki divino aceso! ✨🔥',
+    falaSubir: 'Super Saiyajin Deus! Ki divino aceso!',
     falaDescer: 'Retornei ao Super Saiyajin Deus!',
     cabelo: '#fb7185',
     olho: '#e11d48',
@@ -190,10 +194,11 @@ export const GOKU_FORMAS_CONFIG: Record<GokuFormaId, GokuFormaSpec> = {
     particulasCor: '#fda4af',
     particulasQtd: 30,
   },
+
   blue: {
     id: 'blue',
     nome: 'Super Saiyajin Blue',
-    falaSubir: 'Super Saiyajin Blue! Calma e poder máximo! 💙⚡',
+    falaSubir: 'Super Saiyajin Blue! Calma e poder máximo!',
     falaDescer: 'Desci pro SSJ Blue!',
     cabelo: '#38bdf8',
     olho: '#0ea5e9',
@@ -213,10 +218,11 @@ export const GOKU_FORMAS_CONFIG: Record<GokuFormaId, GokuFormaSpec> = {
     particulasCor: '#7dd3fc',
     particulasQtd: 32,
   },
+
   ui: {
     id: 'ui',
     nome: 'Instinto Superior',
-    falaSubir: 'INSTINTO SUPERIOR! O corpo age sozinho! 🤍✨',
+    falaSubir: 'INSTINTO SUPERIOR! O corpo age sozinho!',
     falaDescer: 'Saí do Instinto Superior!',
     cabelo: '#e2e8f0',
     olho: '#cbd5e1',
@@ -231,8 +237,8 @@ export const GOKU_FORMAS_CONFIG: Record<GokuFormaId, GokuFormaSpec> = {
     auraExterna: '#94a3b8',
     auraInterna: '#f8fafc',
     auraOpacidade: 0.95,
-    auraVelocidade: 2.3,
-    auraTurbulencia: 0.85,
+    auraVelocidade: 2.2,
+    auraTurbulencia: 0.55,
     particulasCor: '#f1f5f9',
     particulasQtd: 38,
   },
@@ -250,7 +256,7 @@ export const GOKU_PERFIL_IA = {
   nome: 'Goku',
   titulo: 'Guerreiro Saiyajin',
   descricao:
-    'Use Ctrl + Seta pra Cima/Baixo para transformar entre Base, SSJ1..4, Blue e UI.',
+    'Use Ctrl + Seta pra Cima/Baixo para transformar entre Base, SSJ1, SSJ2, SSJ3, SSJ4, SSG, Blue e UI.',
   estiloIa:
     'Entusiasta, direto, animado e leal; trata tarefas, notas fiscais e alertas SEFAZ como um treino ou desafio que dá pra superar junto.',
   humoresPreferidos: ['animado', 'feliz', 'surpreso', 'doidao'] as readonly MascoteHumor[],

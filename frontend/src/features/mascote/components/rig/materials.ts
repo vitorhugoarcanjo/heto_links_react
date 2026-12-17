@@ -37,12 +37,26 @@ export interface AnimeMaterialUniforms {
   uRimEnd: { value: number };
 }
 
+function normalizarIntervaloRim(
+  inicioRaw: number | undefined,
+  fimRaw: number | undefined
+): { rimStart: number; rimEnd: number } {
+  const rimStart = Math.min(Math.max(inicioRaw ?? 0.56, 0), 0.95);
+  const rimEnd = Math.min(
+    Math.max(fimRaw ?? 0.94, rimStart + 0.02),
+    1
+  );
+  return { rimStart, rimEnd };
+}
+
 /**
  * Cria um MeshToonMaterial com luz de recorte (Fresnel Rim) embutida no shader.
  */
 export function createAnimeToonMaterial(
   opts: AnimeToonMaterialOptions
 ): THREE.MeshToonMaterial {
+  const { rimStart, rimEnd } = normalizarIntervaloRim(opts.rimStart, opts.rimEnd);
+
   const mat = new THREE.MeshToonMaterial({
     color: new THREE.Color(opts.color),
     gradientMap: getAnimeGradientMap(),
@@ -53,8 +67,8 @@ export function createAnimeToonMaterial(
   const uniforms: AnimeMaterialUniforms = {
     uRimColor: { value: new THREE.Color(opts.rimColor ?? '#ffffff') },
     uRimStrength: { value: opts.rimIntensity ?? 0.2 },
-    uRimStart: { value: opts.rimStart ?? 0.56 },
-    uRimEnd: { value: opts.rimEnd ?? 0.94 },
+    uRimStart: { value: rimStart },
+    uRimEnd: { value: rimEnd },
   };
 
   mat.userData.rimUniforms = uniforms;
@@ -102,7 +116,13 @@ export function updateAnimeToonMaterial(
   if (u) {
     u.uRimColor.value.set(opts.rimColor ?? '#ffffff');
     u.uRimStrength.value = opts.rimIntensity ?? 0.2;
-    if (opts.rimStart !== undefined) u.uRimStart.value = opts.rimStart;
-    if (opts.rimEnd !== undefined) u.uRimEnd.value = opts.rimEnd;
+    if (opts.rimStart !== undefined || opts.rimEnd !== undefined) {
+      const { rimStart, rimEnd } = normalizarIntervaloRim(
+        opts.rimStart ?? u.uRimStart.value,
+        opts.rimEnd ?? u.uRimEnd.value
+      );
+      u.uRimStart.value = rimStart;
+      u.uRimEnd.value = rimEnd;
+    }
   }
 }

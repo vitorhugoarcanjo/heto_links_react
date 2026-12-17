@@ -1,3 +1,4 @@
+// Caminho: frontend/src/features/mascote/utils/mascoteFrases.ts
 import type { MascoteHumor, MascotePersonagemId } from '../types/mascote';
 
 const LIMITE_FRASE_DINAMICA = 140;
@@ -6,20 +7,20 @@ export const FRASES_POR_HUMOR: Record<MascoteHumor, readonly string[]> = {
   doidao: [
     'CALMA AÍ! VAI DERRETER O TECLADO!',
     'Eita, esse teclado tá pegando fogo!',
-    'Digita mais devagar, campeão! 🔥',
+    'Digita mais devagar, campeão!',
     'Tá com pressa? O Enter não vai fugir!',
   ],
   digitando: [
     'De olho no atendimento...',
     'Tô aqui, firme e forte!',
     'Pode mandar, tô acompanhando!',
-    'Foco total... 👀',
+    'Foco total...',
   ],
   morgado: [
     'Bocejando... tudo calmo por aqui.',
     'Hoje tá devagar, hein...',
     'Alguém aí? Tô ficando com sono...',
-    'Preciso de um café... ☕',
+    'Preciso de um café...',
   ],
   dormindo: [
     'Zzz... capotei no plantão...',
@@ -35,7 +36,7 @@ export const FRASES_POR_HUMOR: Record<MascoteHumor, readonly string[]> = {
     'Opa! Mandou bem no clique!',
     'Hihi! Fez cócegas!',
     'Oi! Precisa de mim?',
-    'Boop! 👆',
+    'Boop!',
     'Tô aqui, chefe!',
   ],
   tonto: [
@@ -51,23 +52,23 @@ export const FRASES_POR_HUMOR: Record<MascoteHumor, readonly string[]> = {
   feliz: [
     'Hehe! Gostei disso! Valeu!',
     'Que beleza! Assim eu fico mal-acostumado!',
-    'Aaaw, obrigado! 💖',
+    'Aaaw, obrigado!',
     'Hoje o dia tá bom demais!',
   ],
   animado: [
     'BORA! Hoje a gente zera a fila!',
     'É HOJE! Chama o próximo!',
-    'Eita, que energia! ⚡',
+    'Eita, que energia!',
   ],
   bravo: [
     'Ei! Para de me cutucar, ô!',
     'Chega! Eu mordo, hein!',
-    'Tá me irritando, hein... 💢',
+    'Tá me irritando, hein...',
     'Respeita o boneco!',
   ],
   triste: [
     'Poxa... ficou sem graça por aqui...',
-    'Ninguém me dá bola... 🥺',
+    'Ninguém me dá bola...',
     'Dia chuvoso hoje, né...',
   ],
   surpreso: [
@@ -78,7 +79,7 @@ export const FRASES_POR_HUMOR: Record<MascoteHumor, readonly string[]> = {
   pensando: [
     'Hmm... deixa eu pensar nisso...',
     'Tô processando aqui...',
-    'Será? Hmm... 🤔',
+    'Será? Hmm...',
     'Peraí, tive uma ideia...',
   ],
 };
@@ -120,7 +121,7 @@ const FALAS_PERSONAGEM: Partial<
     pensando: ['Boo tá pensando... tem bolo?', 'Hmmmm...'],
   },
   robo: {
-    digitando: ['Monitorando sistema... tudo nominal.', 'Coletando telemetria... 🤖'],
+    digitando: ['Monitorando sistema... tudo nominal.', 'Coletando telemetria...'],
     clicado: ['Beep boop! Interação registrada.', 'Sensores táteis ativados!'],
     feliz: ['Status: operacional e feliz.', 'Processamento concluído!'],
     animado: ['CPU a 100%! Modo turbo!', 'Alta taxa de eventos!'],
@@ -131,7 +132,7 @@ const FALAS_PERSONAGEM: Partial<
     pensando: ['Consultando cache de ideias...', 'Calculando probabilidade...'],
   },
   gato: {
-    digitando: ['Miau... de olho no mouse... 🐾', 'Ronronando enquanto você trabalha~'],
+    digitando: ['Miau... de olho no mouse...', 'Ronronando enquanto você trabalha~'],
     clicado: ['Miau! Faz carinho atrás da orelha!', 'Prrr~ gostei!'],
     feliz: ['Miau~ tudo certo por aqui.', 'Ronronando de boa~'],
     animado: ['Miau! Hora de caçar bug!', 'Animadão!'],
@@ -199,7 +200,7 @@ const FALAS_PERSONAGEM: Partial<
       'Tá brincando com fogo, bicho!',
     ],
     doidao: [
-      'TÁ PEGANDO FOGO, BICHO!! 🔥',
+      'TÁ PEGANDO FOGO, BICHO!!',
       'OLOKINHO MEU, VAI DERRETER A CHURRASQUEIRA!',
       'MEU DEUS DO CÉU, SEGURA ESSA DIGITAÇÃO!',
     ],
@@ -228,9 +229,9 @@ const FALAS_PERSONAGEM: Partial<
     susto: ['MIMI?! Que susto da porra!', 'Mimimi! Quem mexeu aí?!'],
     surpreso: ['Mimimi?! Sério que deu isso?!', 'Mimi... nem ferrando!'],
     feliz: ['Mimimi... até que eu gostei disso.', 'Mi-mimi! (Até que você é legalzinho!)'],
-    animado: ['MIMI-MIMI! 💥', 'Finalmente alguma coisa deu certo!'],
+    animado: ['MIMI-MIMI!', 'Finalmente alguma coisa deu certo!'],
     bravo: ['Mimimi... (Que código bosta, Conrado!)', 'Tô sem paciência hoje, mimimi...'],
-    doidao: ['MIMIMIMIMIMI!! ⚡', 'Quebrou produção? Problema seu, mimimi!'],
+    doidao: ['MIMIMIMIMIMI!!', 'Quebrou produção? Problema seu, mimimi!'],
     triste: ['Mimimi... ninguém me entende...', 'Que vida injusta, mimimi...'],
     tonto: ['Mimimi... minha cabeça...', 'Para de clicar, ô!'],
     zonzo: ['Mimi... tá tudo torto...', 'Para de mexer essa tela!'],
@@ -238,12 +239,12 @@ const FALAS_PERSONAGEM: Partial<
   },
   manteiga: {
     digitando: [
-      'Chega na manteiga derrete! 🧈',
+      'Chega na manteiga derrete!',
       'Atendimento lisinho igual manteiga na chapa!',
       'Tô aqui só deslizando no suporte...',
     ],
     clicado: [
-      'Opa! Cuidado que eu sou macio! 🧈',
+      'Opa! Cuidado que eu sou macio!',
       'Chega na manteiga derrete! Chamou?',
       'Escorreguei no clique! Hehe!',
     ],
@@ -256,36 +257,36 @@ const FALAS_PERSONAGEM: Partial<
       'Zzz... fresquinho na geladeira...',
     ],
     susto: [
-      'EITA! LIGARAM A FRIGIDEIRA?! 🔥🧈',
+      'EITA! LIGARAM A FRIGIDEIRA?!',
       'OPA! QUASE DERRETI DE SUSTO!',
     ],
     surpreso: [
-      'Ô loco! Derreteu geral agora! 🧈',
+      'Ô loco! Derreteu geral agora!',
       'Essa esquentou a chapa, hein!',
     ],
     feliz: [
-      'Chega na manteiga derrete! 💖🧈',
+      'Chega na manteiga derrete!',
       'Que carinho cremoso! Valeu!',
       'Tudo lisinho e gostoso hoje!',
     ],
     animado: [
-      'CHAPA QUENTE! CHEGA NA MANTEIGA DERRETE! 🔥🧈',
+      'CHAPA QUENTE! CHEGA NA MANTEIGA DERRETE!',
       'Hoje a gente desliza em todas as filas!',
     ],
     bravo: [
-      'TÁ ME ESQUENTANDO, HEIN?! VOU DERRETER! 💢🧈',
+      'TÁ ME ESQUENTANDO, HEIN?! VOU DERRETER!',
       'Para de apertar que eu amasso!',
     ],
     doidao: [
-      'SOCORRO! TÔ DERRETENDO TUDO NA CHAPA!! 🔥🧈',
+      'SOCORRO! TÔ DERRETENDO TUDO NA CHAPA!!',
       'CHEGOU NA MANTEIGA DERRETEU DE VEZ!!',
     ],
     triste: [
-      'Derreti de tristeza aqui no cantinho... 🥺🧈',
+      'Derreti de tristeza aqui no cantinho...',
       'Ficou tudo seco sem manteiga hoje...',
     ],
     tonto: [
-      'Tô virando chantilly de tanto rodar! 🧈💫',
+      'Tô virando chantilly de tanto rodar!',
       'Eita! Misturou tudo na tigela!',
     ],
     zonzo: [
@@ -293,7 +294,7 @@ const FALAS_PERSONAGEM: Partial<
       'Segura a manteigueira, chefe!',
     ],
     pensando: [
-      'Hmm... passando manteiga nessa ideia... 🧈🤔',
+      'Hmm... passando manteiga nessa ideia...',
       'Deixa eu derreter esse problema aqui...',
     ],
   },
@@ -356,6 +357,14 @@ const frasesExtrasPorPersonagem: Partial<
 
 const ultimaFrase: Record<string, string> = {};
 
+function chaveNormalizada(texto: string): string {
+  return texto
+    .toLowerCase()
+    .replace(/[!?.~…]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function normalizarHumorDinamico(rawHumor: unknown): MascoteHumor {
   const limpo = typeof rawHumor === 'string' ? rawHumor.trim().toLowerCase() : '';
   if (!limpo || limpo === 'normal') return 'digitando';
@@ -372,13 +381,24 @@ export function registrarFrasesDinamicasPersonagem(
   const mapa: Partial<Record<MascoteHumor, string[]>> = {};
   const vistosGlobais = new Set<string>();
 
+  const falasBasePersonagem = FALAS_PERSONAGEM[personagem];
+  if (falasBasePersonagem) {
+    for (const lista of Object.values(falasBasePersonagem)) {
+      if (!lista) continue;
+      for (const f of lista) vistosGlobais.add(chaveNormalizada(f));
+    }
+  }
+
   for (const item of itens) {
     if (!item || typeof item.texto !== 'string') continue;
-    const texto = item.texto.replace(/\s+/g, ' ').trim().slice(0, LIMITE_FRASE_DINAMICA);
+    const texto = item.texto
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, LIMITE_FRASE_DINAMICA);
     if (!texto) continue;
 
-    const chaveTexto = texto.toLowerCase();
-    if (vistosGlobais.has(chaveTexto)) continue;
+    const chaveTexto = chaveNormalizada(texto);
+    if (!chaveTexto || vistosGlobais.has(chaveTexto)) continue;
     vistosGlobais.add(chaveTexto);
 
     const humor = normalizarHumorDinamico(item.humor);
@@ -390,20 +410,39 @@ export function registrarFrasesDinamicasPersonagem(
   frasesExtrasPorPersonagem[personagem] = mapa;
 }
 
+export function limparFrasesDinamicasPersonagem(personagem?: MascotePersonagemId): void {
+  if (personagem) {
+    delete frasesExtrasPorPersonagem[personagem];
+    return;
+  }
+  for (const chave of Object.keys(frasesExtrasPorPersonagem)) {
+    delete frasesExtrasPorPersonagem[chave as MascotePersonagemId];
+  }
+}
+
 export function escolherFrase(
   humor: MascoteHumor,
   personagem?: MascotePersonagemId
 ): string {
-  const especiais = personagem ? FALAS_PERSONAGEM[personagem]?.[humor] : undefined;
-  const extras = personagem ? frasesExtrasPorPersonagem[personagem]?.[humor] : undefined;
-  const base = especiais && especiais.length > 0 ? especiais : FRASES_POR_HUMOR[humor];
+  const humorSeguro = Object.prototype.hasOwnProperty.call(FRASES_POR_HUMOR, humor)
+    ? humor
+    : 'digitando';
+  const especiais = personagem ? FALAS_PERSONAGEM[personagem]?.[humorSeguro] : undefined;
+  const extras = personagem
+    ? frasesExtrasPorPersonagem[personagem]?.[humorSeguro]
+    : undefined;
+  const base =
+    especiais && especiais.length > 0 ? especiais : FRASES_POR_HUMOR[humorSeguro];
   const opcoes = extras && extras.length > 0 ? [...base, ...extras] : base;
-  if (opcoes.length === 1) return opcoes[0] ?? '';
 
-  const chave = `${personagem ?? 'geral'}:${humor}`;
+  if (opcoes.length === 0) return 'Tô aqui!';
+  if (opcoes.length === 1) return opcoes[0] ?? 'Tô aqui!';
+
+  const chave = `${personagem ?? 'geral'}:${humorSeguro}`;
   let escolhida = opcoes[Math.floor(Math.random() * opcoes.length)] ?? '';
   if (escolhida === ultimaFrase[chave]) {
-    escolhida = opcoes[(opcoes.indexOf(escolhida) + 1) % opcoes.length] ?? escolhida;
+    escolhida =
+      opcoes[(opcoes.indexOf(escolhida) + 1) % opcoes.length] ?? escolhida;
   }
   ultimaFrase[chave] = escolhida;
   return escolhida;

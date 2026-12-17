@@ -1,13 +1,47 @@
 // Caminho: frontend/src/features/mascote/components/rig/types.ts
 import type { Group, Mesh } from 'three';
-import type { MascoteHumor, MascotePersonagemId } from '../../types/mascote';
+import type {
+  MascoteHumor,
+  MascoteIaContexto,
+  MascoteOlhar,
+} from '../core/tipos/MascoteEstado';
 
-export type EstiloSobrancelha = 'normal' | 'ssj3' | 'oculta';
+export type EstiloSobrancelha = 'normal' | 'oculta';
 
 /**
- * Contrato genérico de juntas/alvos para animação.
- * Tanto o RigBase procedural quanto um avatar .glb (via useGLTF + Bones)
- * preenchem essas mesmas refs para reutilizar o comportamento de animação.
+ * Proporções configuráveis para adaptação de expressão facial sem hardcoded rígido.
+ */
+export interface MascoteRostoProporcoes {
+  bocaY?: number;
+  bocaTristeY?: number;
+  sobrancelhaY?: number;
+  palpebraRepousoY?: number;
+  amplitudePupilaX?: number;
+  amplitudePupilaY?: number;
+}
+
+/**
+ * Controle de visibilidade das malhas base do RigHumanoide,
+ * permitindo que roupas ou membros próprios substituam partes específicas.
+ */
+export interface RigHumanoideOcultarPartes {
+  tronco?: boolean;
+  pescoco?: boolean;
+  bracoEsq?: boolean;
+  bracoDir?: boolean;
+  maoEsq?: boolean;
+  maoDir?: boolean;
+  pernaEsq?: boolean;
+  pernaDir?: boolean;
+  peEsq?: boolean;
+  peDir?: boolean;
+  cabeca?: boolean;
+  orelhas?: boolean;
+  rosto?: boolean;
+}
+
+/**
+ * Alvos de junta e expressão para o RigHumanoide e avatares compatíveis.
  */
 export interface RigAnimationTargets {
   root: Group | null;
@@ -29,48 +63,14 @@ export interface RigAnimationTargets {
   rightCheek: Mesh | null;
 }
 
-/**
- * Contexto opcional de personalidade/IA para modular humores ou reações
- * sem acoplar o controller 3D a chamadas de rede ou estado de UI.
- */
-export interface MascotIaContexto {
-  personagemId?: MascotePersonagemId;
-  estiloIa?: string;
-  humoresPreferidos?: readonly MascoteHumor[];
-  formaAtiva?: string;
-}
+export type MascotIaContexto = MascoteIaContexto;
 
 export interface MascotControlInput {
   humor: MascoteHumor;
   falando: boolean;
-  olhar: { x: number; y: number };
+  olhar: MascoteOlhar;
   estiloSobrancelha?: EstiloSobrancelha;
   temRostoExpressoes?: boolean;
   iaContexto?: MascotIaContexto;
-}
-
-export interface FormaVisualConfig<TId extends string = string> {
-  id: TId;
-  cabelo: string;
-  olho: string;
-  auraExterna: string;
-  auraInterna: string;
-  auraOpacidade: number;
-  auraVelocidade: number;
-  auraTurbulencia: number;
-  particulasCor: string;
-  particulasQtd: number;
-  rimCor: string;
-  rimIntensidade: number;
-  brilhoEmissivo: string;
-  intensidadeEmissiva: number;
-  escalaPonta: number;
-  aberturaCabelo: number;
-  inclinacaoCabelo: number;
-  escalaTronco: [number, number, number];
-  cabeloLongoSsj3?: boolean;
-  semSobrancelhas?: boolean;
-  temRaios?: boolean;
-  corRaios?: string;
-  intensidadeRaios?: number;
+  proporcoesRosto?: MascoteRostoProporcoes;
 }

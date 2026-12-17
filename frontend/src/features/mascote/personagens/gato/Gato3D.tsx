@@ -1,9 +1,9 @@
 // Caminho: frontend/src/features/mascote/personagens/gato/Gato3D.tsx
 import { useEffect, useMemo, useRef, type FC } from 'react';
-import { useFrame } from '@react-three/fiber';
 import type { Group } from 'three';
 import type { MascoteHumor } from '../../types/mascote';
-import { RigBase } from '../../components/rig/RigBase';
+import type { MascoteController } from '../../components/core/tipos/MascoteControllerTypes';
+import { RigHumanoide } from '../../components/rig/RigHumanoide';
 import { GATO_EFEITOS } from './config';
 import { createGatoEarGeometry } from './geometries';
 import { GatoEfeitos } from './efeitos';
@@ -29,39 +29,57 @@ export const Gato3D: FC<Gato3DProps> = ({ humor, falando = false, olhar }) => {
     };
   }, [earGeo]);
 
-  useFrame((state) => {
-    const t = state.clock.elapsedTime;
-    const alerta = humor === 'surpreso' || humor === 'susto' || humor === 'bravo';
-    const giroOrelha = alerta ? Math.sin(t * 14) * 0.14 : Math.sin(t * 2.5) * 0.05;
+  const gatoController = useMemo<MascoteController>(
+    () => ({
+      id: 'gato-controller',
+      atualizarEstado() {},
+      atualizarFrame(frame) {
+        const t = frame.tempo;
+        const h = frame.estado.humor;
+        const alerta = h === 'surpreso' || h === 'susto' || h === 'bravo';
+        const giroOrelha = alerta
+          ? Math.sin(t * 14) * 0.14
+          : Math.sin(t * 2.5) * 0.05;
 
-    if (orelhaEsqRef.current) orelhaEsqRef.current.rotation.z = 0.34 + giroOrelha;
-    if (orelhaDirRef.current) orelhaDirRef.current.rotation.z = -0.34 - giroOrelha;
+        if (orelhaEsqRef.current) {
+          orelhaEsqRef.current.rotation.z = 0.34 + giroOrelha;
+        }
+        if (orelhaDirRef.current) {
+          orelhaDirRef.current.rotation.z = -0.34 - giroOrelha;
+        }
 
-    if (caudaRef.current) {
-      const velCauda = humor === 'feliz' || humor === 'animado' ? 8.5 : 3.4;
-      caudaRef.current.rotation.y = Math.sin(t * velCauda) * 0.45;
-      caudaRef.current.rotation.x = -0.25 + Math.cos(t * 2.2) * 0.1;
-    }
-  });
+        if (caudaRef.current) {
+          const velCauda = h === 'feliz' || h === 'animado' ? 8.5 : 3.4;
+          caudaRef.current.rotation.y =
+            Math.sin(t * velCauda) * 0.45 -
+            frame.arraste.vx * 0.3 * frame.arraste.peso;
+          caudaRef.current.rotation.x = -0.25 + Math.cos(t * 2.2) * 0.1;
+        }
+      },
+    }),
+    []
+  );
 
   return (
-    <RigBase
+    <RigHumanoide
+      personagemId="gato"
       humor={humor}
       falando={falando}
       olhar={olhar}
+      controllerExtra={gatoController}
       pele="#f59e0b"
-      roupa="#d97706"
-      detalhe="#78350f"
+      corTronco="#d97706"
+      corBraco="#f59e0b"
+      corMao="#fef3c7"
+      corPerna="#d97706"
+      corPe="#fef3c7"
       cabelo="#78350f"
       olho="#10b981"
-      corMao="#fef3c7"
-      corPe="#fef3c7"
       rimCor="#fde68a"
       rimIntensidade={0.3}
       escalaTronco={[0.98, 0.98, 0.94]}
       escalaCabeca={[1.05, 0.98, 1]}
       bochechasVisiveis
-      temBotas={false}
       atrasTronco={
         <>
           <group ref={caudaRef} position={[0, -0.38, -0.19]}>
@@ -75,20 +93,36 @@ export const Gato3D: FC<Gato3DProps> = ({ humor, falando = false, olhar }) => {
       }
       naCabeca={
         <>
-          <group ref={orelhaEsqRef} position={[-0.27, 0.36, 0.02]} rotation={[0, 0, 0.34]}>
+          <group
+            ref={orelhaEsqRef}
+            position={[-0.27, 0.36, 0.02]}
+            rotation={[0, 0, 0.34]}
+          >
             <mesh geometry={earGeo}>
               <meshToonMaterial color="#f59e0b" />
             </mesh>
-            <mesh position={[0, -0.02, 0.045]} scale={[0.58, 0.68, 0.4]} geometry={earGeo}>
+            <mesh
+              position={[0, -0.02, 0.045]}
+              scale={[0.58, 0.68, 0.4]}
+              geometry={earGeo}
+            >
               <meshToonMaterial color="#fda4af" />
             </mesh>
           </group>
 
-          <group ref={orelhaDirRef} position={[0.27, 0.36, 0.02]} rotation={[0, 0, -0.34]}>
+          <group
+            ref={orelhaDirRef}
+            position={[0.27, 0.36, 0.02]}
+            rotation={[0, 0, -0.34]}
+          >
             <mesh geometry={earGeo}>
               <meshToonMaterial color="#f59e0b" />
             </mesh>
-            <mesh position={[0, -0.02, 0.045]} scale={[0.58, 0.68, 0.4]} geometry={earGeo}>
+            <mesh
+              position={[0, -0.02, 0.045]}
+              scale={[0.58, 0.68, 0.4]}
+              geometry={earGeo}
+            >
               <meshToonMaterial color="#fda4af" />
             </mesh>
           </group>

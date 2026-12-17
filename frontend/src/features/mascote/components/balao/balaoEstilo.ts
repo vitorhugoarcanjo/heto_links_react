@@ -13,7 +13,14 @@ export interface OpcoesEstiloBalao {
   mensagem?: MascoteMensagem | null;
 }
 
-const PALAVRAS_ALERTA = ['erro', 'falha', 'alerta', 'cuidado', 'rejeit', 'instabil'];
+const PALAVRAS_ALERTA = [
+  'erro',
+  'falha',
+  'alerta',
+  'cuidado',
+  'rejeit',
+  'instabil',
+];
 
 export function resolverEstiloBalao(
   humor: MascoteHumor,
@@ -27,6 +34,11 @@ export function resolverEstiloBalao(
       : humor === 'clicado'
         ? 'interacao'
         : 'sistema';
+
+  // Mensagem urgente continua como alerta, mesmo se o boneco for clicado
+  if (mensagem?.prioridade === 'alta' || mensagem?.prioridade === 'critica') {
+    return { classe: 'alerta', tag: '⚠️ alerta', origem };
+  }
 
   if (humor === 'bravo' || humor === 'doidao') {
     return {

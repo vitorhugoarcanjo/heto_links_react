@@ -1,8 +1,14 @@
 // Caminho: frontend/src/features/mascote/personagens/dev/Dev3D.tsx
 import { useEffect, useMemo, type FC } from 'react';
+import * as THREE from 'three';
 import type { MascoteHumor } from '../../types/mascote';
-import { RigBase } from '../../components/rig/RigBase';
-import { getHairCapGeometry } from '../../components/rig/geometries';
+import { RigHumanoide } from '../../components/rig/RigHumanoide';
+import {
+  getBootGeometry,
+  getHairCapGeometry,
+  getWideSleeveGeometry,
+} from '../../components/rig/geometries';
+import { createAnimeToonMaterial } from '../../components/rig/materials';
 import { createDevTopeteGeometry } from './geometries';
 import { DevEfeitos } from './efeitos';
 
@@ -15,35 +21,90 @@ export interface Dev3DProps {
 
 export const Dev3D: FC<Dev3DProps> = ({ humor, falando = false, olhar }) => {
   const hairCapGeo = useMemo(() => getHairCapGeometry(), []);
+  const sleeveGeo = useMemo(() => getWideSleeveGeometry(), []);
+  const bootGeo = useMemo(() => getBootGeometry(), []);
   const topeteGeo = useMemo(() => createDevTopeteGeometry(), []);
+
+  const roupaMat = useMemo(
+    () =>
+      createAnimeToonMaterial({
+        color: '#312e81',
+        emissive: '#6366f1',
+        emissiveIntensity: 0.007,
+        rimColor: '#818cf8',
+        rimIntensity: 0.28,
+      }),
+    []
+  );
+  const botaMat = useMemo(
+    () =>
+      createAnimeToonMaterial({
+        color: '#1e293b',
+        rimColor: '#818cf8',
+        rimIntensity: 0.18,
+      }),
+    []
+  );
+  const solaMat = useMemo(
+    () => new THREE.MeshToonMaterial({ color: '#0f172a' }),
+    []
+  );
 
   useEffect(() => {
     return () => {
       topeteGeo.dispose();
+      roupaMat.dispose();
+      botaMat.dispose();
+      solaMat.dispose();
     };
-  }, [topeteGeo]);
+  }, [topeteGeo, roupaMat, botaMat, solaMat]);
+
+  const manga = (
+    <>
+      <mesh position={[0, 0.015, 0]} scale={[1, 0.95, 1]} material={roupaMat}>
+        <sphereGeometry args={[0.116, 18, 14]} />
+      </mesh>
+      <mesh geometry={sleeveGeo} material={roupaMat} />
+    </>
+  );
+
+  const bota = (
+    <>
+      <mesh geometry={bootGeo} material={botaMat} />
+      <mesh position={[0, 0.062, 0.02]} material={roupaMat}>
+        <cylinderGeometry args={[0.104, 0.102, 0.018, 18]} />
+      </mesh>
+      <mesh position={[0, -0.1, 0.055]} material={solaMat}>
+        <boxGeometry args={[0.175, 0.024, 0.25]} />
+      </mesh>
+    </>
+  );
 
   return (
-    <RigBase
+    <RigHumanoide
+      personagemId="dev"
       humor={humor}
       falando={falando}
       olhar={olhar}
       pele="#f2c49b"
-      roupa="#312e81"
-      detalhe="#1e293b"
+      corTronco="#312e81"
+      corBraco="#f2c49b"
+      corMao="#f2c49b"
+      corPerna="#312e81"
+      corPe="#1e293b"
       cabelo="#1e293b"
       olho="#0f172a"
-      corMao="#f2c49b"
-      corPe="#1e293b"
       brilhoEmissivo="#6366f1"
       intensidadeEmissiva={0.05}
       rimCor="#818cf8"
       rimIntensidade={0.28}
       escalaTronco={[1.03, 1, 0.94]}
       escalaCabeca={[1, 1, 1]}
-      temBotas
-      temMangaGi
       atrasTronco={<DevEfeitos humor={humor} />}
+      noBracoEsq={manga}
+      noBracoDir={manga}
+      noPeEsq={bota}
+      noPeDir={bota}
       naCabeca={
         <>
           <mesh geometry={hairCapGeo}>

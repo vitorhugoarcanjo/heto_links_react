@@ -1,8 +1,14 @@
 // Caminho: frontend/src/features/mascote/personagens/faustao/Faustao3D.tsx
 import { useEffect, useMemo, type FC } from 'react';
+import * as THREE from 'three';
 import type { MascoteHumor } from '../../types/mascote';
-import { RigBase } from '../../components/rig/RigBase';
-import { getHairCapGeometry } from '../../components/rig/geometries';
+import { RigHumanoide } from '../../components/rig/RigHumanoide';
+import {
+  getBootGeometry,
+  getHairCapGeometry,
+  getWideSleeveGeometry,
+} from '../../components/rig/geometries';
+import { createAnimeToonMaterial } from '../../components/rig/materials';
 import { FAUSTAO_EFEITOS } from './config';
 import { createFaustaoMicSphereGeometry } from './geometries';
 import { FaustaoEfeitos } from './efeitos';
@@ -16,39 +22,108 @@ export interface Faustao3DProps {
 
 export const FAUSTAO_CONFIG_EFEITOS = FAUSTAO_EFEITOS;
 
-export const Faustao3D: FC<Faustao3DProps> = ({ humor, falando = false, olhar }) => {
+export const Faustao3D: FC<Faustao3DProps> = ({
+  humor,
+  falando = false,
+  olhar,
+}) => {
   const hairCapGeo = useMemo(() => getHairCapGeometry(), []);
+  const sleeveGeo = useMemo(() => getWideSleeveGeometry(), []);
+  const bootGeo = useMemo(() => getBootGeometry(), []);
   const micSphereGeo = useMemo(() => createFaustaoMicSphereGeometry(0.102), []);
+
+  const roupaMat = useMemo(
+    () =>
+      createAnimeToonMaterial({
+        color: '#111827',
+        rimColor: '#fde047',
+        rimIntensity: 0.3,
+      }),
+    []
+  );
+  const detalheMat = useMemo(
+    () =>
+      createAnimeToonMaterial({
+        color: '#facc15',
+        rimColor: '#fde047',
+        rimIntensity: 0.28,
+      }),
+    []
+  );
+  const botaMat = useMemo(
+    () =>
+      createAnimeToonMaterial({
+        color: '#090d16',
+        rimColor: '#fde047',
+        rimIntensity: 0.2,
+      }),
+    []
+  );
+  const solaMat = useMemo(
+    () => new THREE.MeshToonMaterial({ color: '#0f172a' }),
+    []
+  );
 
   useEffect(() => {
     return () => {
       micSphereGeo.dispose();
+      roupaMat.dispose();
+      detalheMat.dispose();
+      botaMat.dispose();
+      solaMat.dispose();
     };
-  }, [micSphereGeo]);
+  }, [micSphereGeo, roupaMat, detalheMat, botaMat, solaMat]);
+
+  const manga = (
+    <>
+      <mesh position={[0, 0.015, 0]} scale={[1, 0.95, 1]} material={roupaMat}>
+        <sphereGeometry args={[0.116, 18, 14]} />
+      </mesh>
+      <mesh geometry={sleeveGeo} material={roupaMat} />
+      <mesh position={[0, -0.355, 0]} material={detalheMat}>
+        <cylinderGeometry args={[0.077, 0.071, 0.085, 16]} />
+      </mesh>
+    </>
+  );
+
+  const bota = (
+    <>
+      <mesh geometry={bootGeo} material={botaMat} />
+      <mesh position={[0, 0.062, 0.02]} material={roupaMat}>
+        <cylinderGeometry args={[0.104, 0.102, 0.018, 18]} />
+      </mesh>
+      <mesh position={[0, -0.1, 0.055]} material={solaMat}>
+        <boxGeometry args={[0.175, 0.024, 0.25]} />
+      </mesh>
+    </>
+  );
 
   return (
-    <RigBase
+    <RigHumanoide
+      personagemId="faustao"
       humor={humor}
       falando={falando}
       olhar={olhar}
       pele="#e5aa80"
-      roupa="#111827"
-      detalhe="#facc15"
+      corTronco="#111827"
+      corBraco="#e5aa80"
+      corMao="#e5aa80"
+      corPerna="#111827"
+      corPe="#090d16"
       cabelo="#2c1b12"
       olho="#1e1b4b"
-      corMao="#e5aa80"
-      corPe="#090d16"
       rimCor="#fde047"
       rimIntensidade={0.3}
       escalaTronco={[1.4, 1.04, 1.48]}
       escalaCabeca={[1.18, 1.02, 1.08]}
       escalaPerna={[1.18, 1, 1.18]}
       bochechasVisiveis
-      temBotas
-      temMangaGi
-      temMunhequeira
       atrasTronco={<FaustaoEfeitos humor={humor} />}
-      detalheMusculo={
+      noBracoEsq={manga}
+      noBracoDir={manga}
+      noPeEsq={bota}
+      noPeDir={bota}
+      noTronco={
         <>
           <mesh position={[0, -0.15, 0.075]} scale={[0.315, 0.275, 0.29]}>
             <sphereGeometry args={[1, 24, 20]} />
